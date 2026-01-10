@@ -24,6 +24,8 @@ import FeaturedExperiences from './components/FeaturedExperiences';
 import TrustSafetyStrip from './components/TrustSafetyStrip';
 import IntentReinforcementStrip from './components/IntentReinforcementStrip';
 import PackageSelector from './components/PackageSelector';
+import VendorCurationStepByStep from './components/VendorCurationStepByStep';
+import BookingConfirmation from './components/BookingConfirmation';
 import InspirationPage from './components/InspirationPage';
 import ServicesPage from './components/ServicesPage';
 import PlanningBanner from './components/PlanningBanner';
@@ -38,6 +40,12 @@ const App: React.FC = () => {
   const [heroCity, setHeroCity] = useState<string | undefined>(undefined);
   const [heroGuests, setHeroGuests] = useState<string | undefined>(undefined);
   const [selectedVendorId, setSelectedVendorId] = useState<string | null>(null);
+  // New states for booking flow
+  const [selectedPackageData, setSelectedPackageData] = useState<{
+    packageId: string;
+    customizations: { addedServices: any[]; removedServiceIds: string[]; totalPrice: number };
+  } | null>(null);
+  const [vendorSelections, setVendorSelections] = useState<Record<string, string>>({});
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [user, setUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('zelybra_user');
@@ -117,8 +125,45 @@ const App: React.FC = () => {
 
   const handlePackageSelect = (packageId: string, customizations: any) => {
     console.log('Selected package:', packageId, customizations);
-    // Navigate to vendor selection or booking
-    setCurrentPage(Page.Vendors);
+    // Store package data and navigate to vendor curation
+    setSelectedPackageData({ packageId, customizations });
+    setCurrentPage(Page.VendorCuration);
+  };
+
+  const handleCurationComplete = (selections: Record<string, string>) => {
+    setVendorSelections(selections);
+    setCurrentPage(Page.BookingConfirmation);
+  };
+
+  const handleBookingConfirm = (bookingData: any) => {
+    console.log('Booking confirmed:', bookingData);
+    // Create booking and navigate to bookings page
+    const newBooking: Booking = {
+      id: `b-${Date.now()}`,
+      userId: user?.id || 'guest',
+      vendorId: (Object.values(vendorSelections)[0] as string) || '',
+      vendorName: 'Package Booking',
+      vendorImage: '',
+      packageId: bookingData.packageId,
+      celebrationType: bookingData.celebrationType,
+      eventDate: bookingData.eventDate,
+      guestCount: onboardingData?.guestRange || '50-100',
+      status: BookingStatus.TokenPaid,
+      timeline: [{ status: BookingStatus.TokenPaid, timestamp: new Date().toISOString() }],
+      token: {
+        amount: bookingData.tokenAmount,
+        percentage: 10,
+        paidAt: new Date().toISOString(),
+        lockedDate: bookingData.eventDate,
+        lockedVendorId: (Object.values(vendorSelections)[0] as string) || '',
+        cancellationTerms: 'Free cancellation up to 48 hours before event'
+      },
+      totalAmount: bookingData.totalAmount,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    setBookings([newBooking, ...bookings]);
+    setCurrentPage(Page.Bookings);
   };
 
   const handleVendorSelect = (id: string) => {
@@ -266,6 +311,29 @@ const App: React.FC = () => {
             onPackageSelect={handlePackageSelect}
           />
         );
+      case Page.VendorCuration:
+        return selectedPackageData && onboardingData ? (
+          <VendorCurationStepByStep
+            packageId={selectedPackageData.packageId}
+            customizations={selectedPackageData.customizations}
+            celebrationType={onboardingData.celebrationType}
+            city={onboardingData.city}
+            onComplete={handleCurationComplete}
+            onBack={() => setCurrentPage(Page.Packages)}
+          />
+        ) : null;
+      case Page.BookingConfirmation:
+        return selectedPackageData && onboardingData ? (
+          <BookingConfirmation
+            packageId={selectedPackageData.packageId}
+            customizations={selectedPackageData.customizations}
+            vendorSelections={vendorSelections}
+            celebrationType={onboardingData.celebrationType}
+            city={onboardingData.city}
+            onConfirm={handleBookingConfirm}
+            onBack={() => setCurrentPage(Page.VendorCuration)}
+          />
+        ) : null;
       case Page.Planning:
         return user?.onboardingComplete ? (
           <PlanningDashboard user={user} onVendorSelect={handleVendorSelect} />

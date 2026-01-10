@@ -254,6 +254,8 @@ export enum Page {
   Onboarding = 'onboarding',
   PlanningSnapshot = 'planning_snapshot',
   Packages = 'packages',
+  VendorCuration = 'vendor_curation',
+  BookingConfirmation = 'booking_confirmation',
   Messaging = 'messaging',
   Admin = 'admin'
 }
