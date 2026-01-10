@@ -81,7 +81,7 @@ const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
             celebrationType,
             city,
             eventDate,
-            customer: { name, phone, email },
+            contactInfo: { name, phone, email },
             totalAmount: customizations.totalPrice,
             tokenAmount,
             createdAt: new Date().toISOString()
@@ -306,8 +306,8 @@ const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                                 onClick={handleSubmit}
                                 disabled={!isFormValid || isSubmitting}
                                 className={`w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold text-base transition-all ${isFormValid && !isSubmitting
-                                        ? 'bg-pink-600 text-white hover:bg-pink-700 shadow-lg shadow-pink-200'
-                                        : 'bg-pink-100 text-pink-300 cursor-not-allowed'
+                                    ? 'bg-pink-600 text-white hover:bg-pink-700 shadow-lg shadow-pink-200'
+                                    : 'bg-pink-100 text-pink-300 cursor-not-allowed'
                                     }`}
                             >
                                 {isSubmitting ? (
@@ -317,8 +317,8 @@ const BookingConfirmation: React.FC<BookingConfirmationProps> = ({
                                     </>
                                 ) : (
                                     <>
-                                        <Check size={18} />
-                                        Confirm Booking - {formatPrice(tokenAmount)}
+                                        <ArrowRight size={18} />
+                                        Proceed to Payment - {formatPrice(tokenAmount)}
                                     </>
                                 )}
                             </button>

@@ -27,6 +27,7 @@ import PackageSelector from './components/PackageSelector';
 import VendorCurationStepByStep from './components/VendorCurationStepByStep';
 import VendorCurationCombined from './components/VendorCurationCombined';
 import BookingConfirmation from './components/BookingConfirmation';
+import PaymentPage from './components/PaymentPage';
 import InspirationPage from './components/InspirationPage';
 import ServicesPage from './components/ServicesPage';
 import PlanningBanner from './components/PlanningBanner';
@@ -47,6 +48,13 @@ const App: React.FC = () => {
     customizations: { addedServices: any[]; removedServiceIds: string[]; totalPrice: number };
   } | null>(null);
   const [vendorSelections, setVendorSelections] = useState<Record<string, string>>({});
+  // Payment flow data
+  const [paymentData, setPaymentData] = useState<{
+    eventDate: string;
+    contactInfo: { name: string; phone: string; email: string };
+    tokenAmount: number;
+    totalAmount: number;
+  } | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [user, setUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('zelybra_user');
@@ -143,33 +151,48 @@ const App: React.FC = () => {
   };
 
   const handleBookingConfirm = (bookingData: any) => {
-    console.log('Booking confirmed:', bookingData);
-    // Create booking and navigate to bookings page
+    console.log('Proceeding to payment:', bookingData);
+    // Store payment data and navigate to payment page
+    setPaymentData({
+      eventDate: bookingData.eventDate,
+      contactInfo: bookingData.contactInfo,
+      tokenAmount: bookingData.tokenAmount,
+      totalAmount: bookingData.totalAmount
+    });
+    setCurrentPage(Page.Payment);
+  };
+
+  // Called after payment is successful
+  const handlePaymentComplete = () => {
+    if (!paymentData || !selectedPackageData || !onboardingData) return;
+
+    // Create booking after successful payment
     const newBooking: Booking = {
       id: `b-${Date.now()}`,
       userId: user?.id || 'guest',
       vendorId: (Object.values(vendorSelections)[0] as string) || '',
       vendorName: 'Package Booking',
       vendorImage: '',
-      packageId: bookingData.packageId,
-      celebrationType: bookingData.celebrationType,
-      eventDate: bookingData.eventDate,
+      packageId: selectedPackageData.packageId,
+      celebrationType: onboardingData.celebrationType,
+      eventDate: paymentData.eventDate,
       guestCount: onboardingData?.guestRange || '50-100',
       status: BookingStatus.TokenPaid,
       timeline: [{ status: BookingStatus.TokenPaid, timestamp: new Date().toISOString() }],
       token: {
-        amount: bookingData.tokenAmount,
+        amount: paymentData.tokenAmount,
         percentage: 10,
         paidAt: new Date().toISOString(),
-        lockedDate: bookingData.eventDate,
+        lockedDate: paymentData.eventDate,
         lockedVendorId: (Object.values(vendorSelections)[0] as string) || '',
         cancellationTerms: 'Free cancellation up to 48 hours before event'
       },
-      totalAmount: bookingData.totalAmount,
+      totalAmount: paymentData.totalAmount,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
     setBookings([newBooking, ...bookings]);
+    setPaymentData(null); // Clear payment data
     setCurrentPage(Page.Bookings);
   };
 
@@ -353,6 +376,21 @@ const App: React.FC = () => {
             city={onboardingData.city}
             onConfirm={handleBookingConfirm}
             onBack={() => setCurrentPage(Page.VendorCuration)}
+          />
+        ) : null;
+      case Page.Payment:
+        return selectedPackageData && onboardingData && paymentData ? (
+          <PaymentPage
+            packageId={selectedPackageData.packageId}
+            customizations={selectedPackageData.customizations}
+            vendorSelections={vendorSelections}
+            celebrationType={onboardingData.celebrationType}
+            eventDate={paymentData.eventDate}
+            contactInfo={paymentData.contactInfo}
+            tokenAmount={paymentData.tokenAmount}
+            totalAmount={paymentData.totalAmount}
+            onPaymentComplete={handlePaymentComplete}
+            onBack={() => setCurrentPage(Page.BookingConfirmation)}
           />
         ) : null;
       case Page.Planning:

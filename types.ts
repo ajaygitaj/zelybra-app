@@ -255,8 +255,9 @@ export enum Page {
   PlanningSnapshot = 'planning_snapshot',
   Packages = 'packages',
   VendorCuration = 'vendor_curation',
-  VendorCurationSummary = 'vendor_curation_summary', // Hybrid flow: shows combined view after auto-select
+  VendorCurationSummary = 'vendor_curation_summary',
   BookingConfirmation = 'booking_confirmation',
+  Payment = 'payment', // Payment page for token amount
   Messaging = 'messaging',
   Admin = 'admin'
 }
