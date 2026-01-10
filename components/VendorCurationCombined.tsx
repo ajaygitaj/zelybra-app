@@ -17,6 +17,7 @@ interface VendorCurationCombinedProps {
     };
     celebrationType: CelebrationType;
     city?: string;
+    initialSelections?: Record<string, string>; // Pre-filled selections from hybrid flow
     onComplete: (vendorSelections: Record<string, string>) => void;
     onBack: () => void;
 }
@@ -26,6 +27,7 @@ const VendorCurationCombined: React.FC<VendorCurationCombinedProps> = ({
     customizations,
     celebrationType,
     city,
+    initialSelections,
     onComplete,
     onBack
 }) => {
@@ -50,8 +52,8 @@ const VendorCurationCombined: React.FC<VendorCurationCombinedProps> = ({
         return [...new Set(servicesNeedingVendors.map(s => s.category))];
     }, [servicesNeedingVendors]);
 
-    // Vendor selections and dropdown states
-    const [vendorSelections, setVendorSelections] = useState<Record<string, string>>({});
+    // Vendor selections and dropdown states - initialize with any pre-filled selections
+    const [vendorSelections, setVendorSelections] = useState<Record<string, string>>(initialSelections || {});
     const [openDropdown, setOpenDropdown] = useState<string | null>(null);
 
     // Get vendors for a category
@@ -251,8 +253,8 @@ const VendorCurationCombined: React.FC<VendorCurationCombinedProps> = ({
                                                             key={vendor.id}
                                                             onClick={() => handleSelectVendor(category, vendor.id)}
                                                             className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-all ${isSelected
-                                                                    ? 'bg-pink-100 border-2 border-pink-500'
-                                                                    : 'bg-white hover:bg-pink-50 border-2 border-transparent'
+                                                                ? 'bg-pink-100 border-2 border-pink-500'
+                                                                : 'bg-white hover:bg-pink-50 border-2 border-transparent'
                                                                 }`}
                                                         >
                                                             <img
@@ -310,8 +312,8 @@ const VendorCurationCombined: React.FC<VendorCurationCombinedProps> = ({
                         onClick={handleProceed}
                         disabled={!allSelected}
                         className={`flex items-center gap-2 px-8 py-3 rounded-xl font-bold text-base transition-all ${allSelected
-                                ? 'bg-pink-600 text-white hover:bg-pink-700 shadow-lg shadow-pink-200'
-                                : 'bg-pink-100 text-pink-300 cursor-not-allowed'
+                            ? 'bg-pink-600 text-white hover:bg-pink-700 shadow-lg shadow-pink-200'
+                            : 'bg-pink-100 text-pink-300 cursor-not-allowed'
                             }`}
                     >
                         <span>Continue to Booking</span>

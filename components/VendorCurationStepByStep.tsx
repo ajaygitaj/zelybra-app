@@ -19,6 +19,7 @@ interface VendorCurationStepByStepProps {
     city?: string;
     onComplete: (vendorSelections: Record<string, string>) => void;
     onBack: () => void;
+    onAutoSelectAll?: (autoSelections: Record<string, string>) => void; // New: triggers hybrid flow
 }
 
 const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
@@ -27,7 +28,8 @@ const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
     celebrationType,
     city,
     onComplete,
-    onBack
+    onBack,
+    onAutoSelectAll
 }) => {
     // Get the selected package
     const selectedPackage = useMemo(() => {
@@ -113,7 +115,13 @@ const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
             }
         });
         setVendorSelections(autoSelections);
-        onComplete(autoSelections);
+
+        // If hybrid flow callback provided, navigate to combined view with selections
+        if (onAutoSelectAll) {
+            onAutoSelectAll(autoSelections);
+        } else {
+            onComplete(autoSelections);
+        }
     };
 
     const selectedVendorId = vendorSelections[currentCategory];
@@ -166,8 +174,8 @@ const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
                                 <div
                                     key={cat}
                                     className={`flex-1 h-2 rounded-full transition-all ${idx < currentStep ? 'bg-emerald-500' :
-                                            idx === currentStep ? 'bg-pink-500' :
-                                                'bg-stone-200'
+                                        idx === currentStep ? 'bg-pink-500' :
+                                            'bg-stone-200'
                                         }`}
                                 />
                             ))}
@@ -178,8 +186,8 @@ const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
                                 <div
                                     key={cat}
                                     className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${idx < currentStep ? 'bg-emerald-100 text-emerald-700' :
-                                            idx === currentStep ? 'bg-pink-100 text-pink-700 ring-2 ring-pink-300' :
-                                                'bg-stone-100 text-stone-500'
+                                        idx === currentStep ? 'bg-pink-100 text-pink-700 ring-2 ring-pink-300' :
+                                            'bg-stone-100 text-stone-500'
                                         }`}
                                 >
                                     {idx < currentStep && <Check size={12} />}
@@ -227,8 +235,8 @@ const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
                                         key={vendor.id}
                                         onClick={() => handleSelectVendor(vendor.id)}
                                         className={`relative rounded-xl border-2 overflow-hidden cursor-pointer transition-all hover:shadow-lg ${isSelected
-                                                ? 'border-pink-500 ring-4 ring-pink-100 shadow-lg'
-                                                : 'border-stone-200 hover:border-pink-200'
+                                            ? 'border-pink-500 ring-4 ring-pink-100 shadow-lg'
+                                            : 'border-stone-200 hover:border-pink-200'
                                             }`}
                                     >
                                         {/* Badges */}
@@ -312,8 +320,8 @@ const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
                             onClick={handleNext}
                             disabled={!isCurrentStepComplete && availableVendors.length > 0}
                             className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold transition-all ${isCurrentStepComplete
-                                    ? 'bg-pink-600 text-white hover:bg-pink-700 shadow-lg'
-                                    : 'bg-pink-100 text-pink-300 cursor-not-allowed'
+                                ? 'bg-pink-600 text-white hover:bg-pink-700 shadow-lg'
+                                : 'bg-pink-100 text-pink-300 cursor-not-allowed'
                                 }`}
                         >
                             <span>{isLastStep ? 'Continue to Booking' : 'Next Service'}</span>

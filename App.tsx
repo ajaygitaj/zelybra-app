@@ -25,6 +25,7 @@ import TrustSafetyStrip from './components/TrustSafetyStrip';
 import IntentReinforcementStrip from './components/IntentReinforcementStrip';
 import PackageSelector from './components/PackageSelector';
 import VendorCurationStepByStep from './components/VendorCurationStepByStep';
+import VendorCurationCombined from './components/VendorCurationCombined';
 import BookingConfirmation from './components/BookingConfirmation';
 import InspirationPage from './components/InspirationPage';
 import ServicesPage from './components/ServicesPage';
@@ -133,6 +134,12 @@ const App: React.FC = () => {
   const handleCurationComplete = (selections: Record<string, string>) => {
     setVendorSelections(selections);
     setCurrentPage(Page.BookingConfirmation);
+  };
+
+  // Hybrid flow: when user clicks "Let Zelybra Choose All" in step-by-step view
+  const handleAutoSelectAll = (autoSelections: Record<string, string>) => {
+    setVendorSelections(autoSelections);
+    setCurrentPage(Page.VendorCurationSummary); // Navigate to combined view with pre-filled selections
   };
 
   const handleBookingConfirm = (bookingData: any) => {
@@ -320,6 +327,20 @@ const App: React.FC = () => {
             city={onboardingData.city}
             onComplete={handleCurationComplete}
             onBack={() => setCurrentPage(Page.Packages)}
+            onAutoSelectAll={handleAutoSelectAll} // Hybrid flow trigger
+          />
+        ) : null;
+      case Page.VendorCurationSummary:
+        // Combined view with pre-filled selections (from "Let Zelybra Choose All")
+        return selectedPackageData && onboardingData ? (
+          <VendorCurationCombined
+            packageId={selectedPackageData.packageId}
+            customizations={selectedPackageData.customizations}
+            celebrationType={onboardingData.celebrationType}
+            city={onboardingData.city}
+            initialSelections={vendorSelections}
+            onComplete={handleCurationComplete}
+            onBack={() => setCurrentPage(Page.VendorCuration)}
           />
         ) : null;
       case Page.BookingConfirmation:
