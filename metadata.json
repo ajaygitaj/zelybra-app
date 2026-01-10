@@ -1,0 +1,9 @@
+{
+  "name": "ZelyBra - Premium Wedding Marketplace",
+  "description": "A top-tier wedding planning platform and marketplace connecting couples with premium vendors, featuring inspiration galleries, planning tools, and exclusive services.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}

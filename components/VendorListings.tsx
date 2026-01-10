@@ -1,0 +1,326 @@
+
+import React, { useState, useMemo } from 'react';
+import { MOCK_VENDORS, TOP_CITIES, SERVICE_CATEGORIES } from '../constants';
+import { Star, MapPin, X, Heart, ShieldCheck, ArrowRight, Check, Clock, CheckCircle2, Sparkles } from 'lucide-react';
+import { SearchFilters, VendorVerificationStatus, CELEBRATION_LABELS } from '../types';
+import { usePlanningContext } from '../contexts/PlanningContext';
+
+interface VendorListingsProps {
+  initialFilters?: SearchFilters;
+  onVendorSelect?: (id: string) => void;
+  favorites?: string[];
+  onToggleFavorite?: (id: string) => void;
+  compareIds?: string[];
+  onToggleCompare?: (id: string) => void;
+  onOpenCompare?: () => void;
+}
+
+const VendorListings: React.FC<VendorListingsProps> = ({
+  initialFilters,
+  onVendorSelect,
+  favorites = [],
+  onToggleFavorite,
+  compareIds = [],
+  onToggleCompare,
+  onOpenCompare
+}) => {
+  // Get planning context for intelligent defaults
+  const { planningIntent, getFormattedSummary } = usePlanningContext();
+
+  // Use planning context as fallback when no initial filters provided
+  const effectiveCity = initialFilters?.city || (planningIntent.isActive ? planningIntent.city : '') || '';
+  const effectiveCategory = initialFilters?.category || '';
+
+  const [filterCity, setFilterCity] = useState(effectiveCity);
+  const [filterCategory, setFilterCategory] = useState(effectiveCategory);
+  const [showVerifiedOnly, setShowVerifiedOnly] = useState(true);
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
+
+  const filteredVendors = useMemo(() => {
+    return MOCK_VENDORS.filter(v => {
+      if (showVerifiedOnly && v.verificationStatus !== VendorVerificationStatus.Approved) {
+        return false;
+      }
+      if (filterCity && v.city !== filterCity) return false;
+      if (filterCategory && v.category !== filterCategory) return false;
+      return true;
+    });
+  }, [filterCity, filterCategory, showVerifiedOnly]);
+
+  return (
+    <div className="min-h-screen bg-stone-25">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="flex flex-col lg:flex-row gap-8 lg:gap-12">
+
+          {/* Sidebar Filters */}
+          <aside className={`fixed inset-0 z-50 bg-white p-6 lg:relative lg:inset-auto lg:z-0 lg:bg-transparent lg:p-0 lg:block lg:w-72 flex-shrink-0 ${showMobileFilters ? 'block' : 'hidden'}`}>
+            <div className="flex justify-between items-center lg:hidden mb-6">
+              <h2 className="text-xl font-display font-bold text-stone-900">Filters</h2>
+              <button onClick={() => setShowMobileFilters(false)} className="p-2 bg-stone-100 rounded-xl">
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-6 lg:sticky lg:top-24">
+              {/* Filter Card */}
+              <div className="bg-white p-6 rounded-2xl border border-stone-100">
+                <h2 className="text-xs font-semibold tracking-wide uppercase text-stone-400 mb-6">Refine Results</h2>
+
+                <div className="space-y-5">
+                  <div>
+                    <label className="block text-xs font-medium text-stone-600 mb-2">Location</label>
+                    <select
+                      value={filterCity}
+                      onChange={e => setFilterCity(e.target.value)}
+                      className="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100 transition-all"
+                    >
+                      <option value="">All Cities</option>
+                      {TOP_CITIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-stone-600 mb-2">Service Type</label>
+                    <select
+                      value={filterCategory}
+                      onChange={e => setFilterCategory(e.target.value)}
+                      className="w-full bg-stone-50 border border-stone-200 rounded-xl px-4 py-3 text-sm outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100 transition-all"
+                    >
+                      <option value="">All Categories</option>
+                      {SERVICE_CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.value}</option>)}
+                    </select>
+                  </div>
+
+                  {/* Verified Toggle */}
+                  <div className="pt-4 border-t border-stone-100">
+                    <button
+                      onClick={() => setShowVerifiedOnly(!showVerifiedOnly)}
+                      className={`w-full flex items-center justify-between p-4 rounded-xl transition-all ${showVerifiedOnly
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : 'bg-stone-50 text-stone-500'
+                        }`}
+                    >
+                      <span className="flex items-center gap-2 text-sm font-medium">
+                        <ShieldCheck size={16} /> Verified Only
+                      </span>
+                      <div className={`w-10 h-6 rounded-full transition-all relative ${showVerifiedOnly ? 'bg-emerald-500' : 'bg-stone-300'}`}>
+                        <div className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow transition-all ${showVerifiedOnly ? 'left-5' : 'left-1'}`} />
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Concierge CTA */}
+              <div className="bg-stone-950 p-6 rounded-2xl text-white relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-24 h-24 bg-pink-600/20 rounded-full blur-3xl -mr-12 -mt-12" />
+                <h3 className="font-display font-bold text-lg mb-2 relative z-10">Need Help?</h3>
+                <p className="text-white/50 text-sm mb-5 relative z-10">Our concierge team can help you find the perfect vendors.</p>
+                <button className="w-full bg-pink-600 hover:bg-pink-700 text-white py-3 rounded-xl font-semibold text-sm transition-all relative z-10">
+                  Talk to Expert
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          {/* Main Content */}
+          <div className="flex-grow">
+            {/* Header */}
+            <div className="mb-10">
+              {/* Context-aware title */}
+              {planningIntent.isActive && planningIntent.celebrationType ? (
+                <>
+                  <div className="flex items-center gap-2 text-pink-600 text-sm font-medium mb-2">
+                    <Sparkles size={14} />
+                    <span>For your {CELEBRATION_LABELS[planningIntent.celebrationType]}</span>
+                  </div>
+                  <h1 className="font-display text-3xl md:text-4xl font-bold text-stone-950 mb-3">
+                    {filterCategory || 'All Vendors'}
+                  </h1>
+                </>
+              ) : (
+                <h1 className="font-display text-3xl md:text-4xl font-bold text-stone-950 mb-3">
+                  {filterCategory || 'All Vendors'}
+                </h1>
+              )}
+              <div className="flex items-center gap-3 text-stone-500 text-sm">
+                <span className="flex items-center gap-1.5">
+                  <MapPin size={14} className="text-pink-500" />
+                  {filterCity || 'All Cities'}
+                </span>
+                <span className="w-1 h-1 rounded-full bg-stone-300" />
+                <span className="font-medium text-stone-700">{filteredVendors.length} vendors</span>
+                {planningIntent.isActive && planningIntent.guestRange && (
+                  <>
+                    <span className="w-1 h-1 rounded-full bg-stone-300" />
+                    <span className="text-stone-500">{planningIntent.guestRange} guests</span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Vendor Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {filteredVendors.map((vendor, idx) => {
+                const isComparing = compareIds?.includes(vendor.id);
+                const isFavorite = favorites.includes(vendor.id);
+                const lastBookedTimes = ['2 hours ago', '45 mins ago', '1 hour ago', '3 hours ago'];
+                const lastBooked = lastBookedTimes[idx % lastBookedTimes.length];
+
+                return (
+                  <div
+                    key={vendor.id}
+                    className="bg-white rounded-2xl overflow-hidden border border-stone-200 hover:border-pink-300 hover:shadow-lg transition-all duration-300 group cursor-pointer"
+                    onClick={() => onVendorSelect?.(vendor.id)}
+                  >
+                    {/* Image */}
+                    <div className="relative h-48 overflow-hidden">
+                      <img
+                        src={vendor.image}
+                        alt={vendor.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+
+                      {/* Badges Overlay */}
+                      <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                        {vendor.verificationStatus === VendorVerificationStatus.Approved && (
+                          <span className="px-2 py-1 bg-emerald-600 text-white text-[10px] font-bold rounded flex items-center gap-1">
+                            <ShieldCheck size={10} /> VERIFIED
+                          </span>
+                        )}
+                        {vendor.trustTier === 'Curated' && (
+                          <span className="px-2 py-1 bg-amber-500 text-white text-[10px] font-bold rounded">
+                            ⭐ FEATURED
+                          </span>
+                        )}
+                        {vendor.responseSLA && vendor.responseSLA <= 2 && (
+                          <span className="px-2 py-1 bg-blue-600 text-white text-[10px] font-bold rounded">
+                            ⚡ INSTANT CONFIRM
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Favorite Button */}
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onToggleFavorite?.(vendor.id); }}
+                        className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center hover:scale-110 transition-all shadow-md"
+                      >
+                        <Heart
+                          size={18}
+                          className={isFavorite ? 'text-pink-600 fill-pink-600' : 'text-stone-400'}
+                        />
+                      </button>
+
+                      {/* Compare Checkbox */}
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onToggleCompare?.(vendor.id); }}
+                        className={`absolute bottom-3 right-3 w-8 h-8 rounded-lg flex items-center justify-center transition-all ${isComparing
+                          ? 'bg-pink-600 text-white'
+                          : 'bg-white/90 backdrop-blur-sm text-stone-400 hover:text-stone-600'
+                          }`}
+                      >
+                        <Check size={16} strokeWidth={2.5} />
+                      </button>
+                    </div>
+
+                    {/* Content */}
+                    <div className="p-4">
+                      {/* Header Row */}
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex-grow min-w-0 pr-2">
+                          <h3 className="font-bold text-lg text-stone-900 group-hover:text-pink-600 transition-colors truncate">
+                            {vendor.name}
+                          </h3>
+                          <div className="flex items-center gap-1.5 text-sm text-stone-500 mt-0.5">
+                            <MapPin size={12} className="text-pink-500 flex-shrink-0" />
+                            <span className="truncate">{vendor.city}</span>
+                            <span className="text-stone-300">·</span>
+                            <span className="truncate">{vendor.category}</span>
+                          </div>
+                        </div>
+
+                        {/* Rating with Count */}
+                        <div className="flex items-center gap-1 bg-green-50 text-green-700 px-2 py-1 rounded-lg flex-shrink-0">
+                          <Star size={14} className="fill-current" />
+                          <span className="text-sm font-bold">{vendor.rating}</span>
+                          <span className="text-xs text-green-600">({vendor.reviewsCount})</span>
+                        </div>
+                      </div>
+
+                      {/* Stats Row */}
+                      <div className="flex items-center gap-3 text-xs text-stone-500 mb-3">
+                        <span className="flex items-center gap-1">
+                          <CheckCircle2 size={12} className="text-emerald-500" />
+                          {vendor.completedBookings} bookings
+                        </span>
+                        {vendor.responseTime && (
+                          <span className="flex items-center gap-1">
+                            <Clock size={12} className="text-blue-500" />
+                            Responds {vendor.responseTime}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Price & CTA Row */}
+                      <div className="flex items-center justify-between pt-3 border-t border-stone-100">
+                        <div>
+                          <p className="text-xs text-stone-400">Starting from</p>
+                          <p className="text-xl font-bold text-stone-900">{vendor.price.split(' - ')[0]}</p>
+                        </div>
+
+                        <button
+                          onClick={(e) => { e.stopPropagation(); onVendorSelect?.(vendor.id); }}
+                          className="flex items-center gap-2 bg-pink-600 hover:bg-pink-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all"
+                        >
+                          Check Availability
+                          <ArrowRight size={14} />
+                        </button>
+                      </div>
+
+                      {/* Social Proof */}
+                      <div className="mt-3 pt-2 border-t border-stone-100">
+                        <p className="text-xs text-orange-600 font-medium flex items-center gap-1">
+                          <span className="inline-block w-1.5 h-1.5 bg-orange-500 rounded-full animate-pulse"></span>
+                          Last booked {lastBooked}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Compare Bar */}
+        {compareIds.length > 0 && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-lg px-4">
+            <div className="bg-stone-950 backdrop-blur-xl border border-stone-800 p-4 rounded-2xl shadow-2xl flex items-center justify-between">
+              <div className="flex items-center gap-4 ml-2">
+                <div className="w-10 h-10 rounded-xl bg-pink-600 flex items-center justify-center text-white font-bold">
+                  {compareIds.length}
+                </div>
+                <div>
+                  <div className="text-white font-semibold text-sm">Compare Vendors</div>
+                  <div className="text-white/40 text-xs">Select at least 2</div>
+                </div>
+              </div>
+              <button
+                disabled={compareIds.length < 2}
+                onClick={onOpenCompare}
+                className={`px-6 py-3 rounded-xl font-semibold text-sm transition-all ${compareIds.length >= 2
+                  ? 'bg-pink-600 text-white hover:bg-pink-700'
+                  : 'bg-white/10 text-white/30 cursor-not-allowed'
+                  }`}
+              >
+                Compare Now
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default VendorListings;
