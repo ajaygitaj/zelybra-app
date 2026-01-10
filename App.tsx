@@ -24,7 +24,7 @@ import FeaturedExperiences from './components/FeaturedExperiences';
 import TrustSafetyStrip from './components/TrustSafetyStrip';
 import IntentReinforcementStrip from './components/IntentReinforcementStrip';
 import PackageSelector from './components/PackageSelector';
-import VendorCurationCombined from './components/VendorCurationCombined';
+import VendorCurationStepByStep from './components/VendorCurationStepByStep';
 import BookingConfirmation from './components/BookingConfirmation';
 import InspirationPage from './components/InspirationPage';
 import ServicesPage from './components/ServicesPage';
@@ -313,7 +313,7 @@ const App: React.FC = () => {
         );
       case Page.VendorCuration:
         return selectedPackageData && onboardingData ? (
-          <VendorCurationCombined
+          <VendorCurationStepByStep
             packageId={selectedPackageData.packageId}
             customizations={selectedPackageData.customizations}
             celebrationType={onboardingData.celebrationType}
