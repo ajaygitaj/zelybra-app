@@ -55,7 +55,7 @@ const VendorListings: React.FC<VendorListingsProps> = ({
           {/* Sidebar Filters */}
           <aside className={`fixed inset-0 z-50 bg-white p-6 lg:relative lg:inset-auto lg:z-0 lg:bg-transparent lg:p-0 lg:block lg:w-72 flex-shrink-0 ${showMobileFilters ? 'block' : 'hidden'}`}>
             <div className="flex justify-between items-center lg:hidden mb-6">
-              <h2 className="text-xl font-display font-bold text-stone-900">Filters</h2>
+              <h2 className="text-xl font-display font-bold text-stone-800">Filters</h2>
               <button onClick={() => setShowMobileFilters(false)} className="p-2 bg-stone-100 rounded-xl">
                 <X size={20} />
               </button>
@@ -228,7 +228,7 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                       {/* Header Row */}
                       <div className="flex items-start justify-between mb-2">
                         <div className="flex-grow min-w-0 pr-2">
-                          <h3 className="font-bold text-lg text-stone-900 group-hover:text-pink-600 transition-colors truncate">
+                          <h3 className="font-bold text-lg text-stone-800 group-hover:text-pink-600 transition-colors truncate">
                             {vendor.name}
                           </h3>
                           <div className="flex items-center gap-1.5 text-sm text-stone-500 mt-0.5">
@@ -265,7 +265,7 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                       <div className="flex items-center justify-between pt-3 border-t border-stone-100">
                         <div>
                           <p className="text-xs text-stone-400">Starting from</p>
-                          <p className="text-xl font-bold text-stone-900">{vendor.price.split(' - ')[0]}</p>
+                          <p className="text-xl font-bold text-stone-800">{vendor.price.split(' - ')[0]}</p>
                         </div>
 
                         <button

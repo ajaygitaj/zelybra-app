@@ -145,7 +145,7 @@ const ServicesPage: React.FC<ServicesPageProps> = ({ onCategorySelect, onContact
             {/* Services Grid - Intent-Driven */}
             <div id="services-grid" className="max-w-7xl mx-auto px-4 md:px-8 py-12">
                 <div className="text-center mb-10">
-                    <h2 className="text-2xl md:text-3xl font-display font-bold text-stone-900 mb-3">
+                    <h2 className="text-2xl md:text-3xl font-display font-bold text-stone-800 mb-3">
                         What do you need help with?
                     </h2>
                     <p className="text-stone-500 max-w-lg mx-auto text-sm">
@@ -239,7 +239,7 @@ const ServicesPage: React.FC<ServicesPageProps> = ({ onCategorySelect, onContact
                             <HelpCircle size={28} className="text-pink-600" />
                         </div>
 
-                        <h2 className="text-2xl md:text-3xl font-display font-bold text-stone-900 mb-3">
+                        <h2 className="text-2xl md:text-3xl font-display font-bold text-stone-800 mb-3">
                             Not sure which service you need?
                         </h2>
                         <p className="text-stone-500 mb-6">

@@ -75,7 +75,7 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
           <span className="inline-block px-3 py-1 bg-rose-50 text-rose-600 rounded-lg text-xs font-medium mb-2">
             <Sparkles size={12} className="inline mr-1" /> Event Timeline
           </span>
-          <h1 className="text-3xl font-display font-bold text-stone-900">Your Celebrations</h1>
+          <h1 className="text-3xl font-display font-bold text-stone-800">Your Celebrations</h1>
           <p className="text-stone-500 text-sm">Track every step from booking to celebration.</p>
         </div>
         <div className="flex gap-3">
@@ -83,14 +83,14 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
             <div className="p-2 bg-rose-50 text-rose-600 rounded-lg"><Calendar size={18} /></div>
             <div>
               <div className="text-xs text-stone-400">Upcoming</div>
-              <div className="font-bold text-stone-900">{upcoming.length}</div>
+              <div className="font-bold text-stone-800">{upcoming.length}</div>
             </div>
           </div>
           <div className="bg-white px-4 py-3 rounded-xl border border-stone-100 flex items-center gap-3">
             <div className="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><CheckCircle2 size={18} /></div>
             <div>
               <div className="text-xs text-stone-400">Completed</div>
-              <div className="font-bold text-stone-900">{past.length}</div>
+              <div className="font-bold text-stone-800">{past.length}</div>
             </div>
           </div>
         </div>
@@ -120,7 +120,7 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
                           <div className="flex-grow">
                             <div className="flex justify-between items-start mb-3">
                               <div>
-                                <h3 className="font-semibold text-stone-900 mb-1">{booking.vendorName}</h3>
+                                <h3 className="font-semibold text-stone-800 mb-1">{booking.vendorName}</h3>
                                 <div className="flex items-center gap-3 text-xs text-stone-500">
                                   <span className="flex items-center gap-1"><Calendar size={12} className="text-rose-500" /> {booking.serviceDate}</span>
                                   <span className="flex items-center gap-1"><MapPin size={12} className="text-rose-500" /> {booking.guestCount}</span>
@@ -240,7 +240,7 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
           <div className="w-16 h-16 bg-stone-50 rounded-full flex items-center justify-center mx-auto mb-4">
             <Calendar size={28} className="text-stone-300" />
           </div>
-          <h2 className="text-xl font-semibold text-stone-900 mb-2">No celebrations yet</h2>
+          <h2 className="text-xl font-semibold text-stone-800 mb-2">No celebrations yet</h2>
           <p className="text-stone-500 text-sm max-w-xs mx-auto mb-6">
             Browse verified vendors and reserve your date with a token.
           </p>

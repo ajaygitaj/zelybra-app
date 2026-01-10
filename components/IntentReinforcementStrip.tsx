@@ -36,7 +36,7 @@ const IntentReinforcementStrip: React.FC = () => {
                                 {benefit.icon}
                             </div>
                             <div>
-                                <h4 className="font-semibold text-stone-900 text-sm">{benefit.title}</h4>
+                                <h4 className="font-semibold text-stone-800 text-sm">{benefit.title}</h4>
                                 <p className="text-xs text-stone-500 mt-0.5">{benefit.description}</p>
                             </div>
                         </div>

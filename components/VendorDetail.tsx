@@ -121,7 +121,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
             <div className="bg-white rounded-2xl p-6 border border-stone-100 shadow-sm">
               <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl md:text-3xl font-display font-bold text-stone-900 mb-2">{vendor.name}</h1>
+                  <h1 className="text-2xl md:text-3xl font-display font-bold text-stone-800 mb-2">{vendor.name}</h1>
                   <div className="flex flex-wrap items-center gap-3 text-sm">
                     <button onClick={() => setActiveTab('Reviews')} className="flex items-center gap-1.5 text-amber-600 font-medium hover:text-amber-700">
                       <Star size={16} className="fill-amber-500 text-amber-500" /> {vendor.rating}
@@ -271,7 +271,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                 <Clock size={18} className="text-emerald-600" />
               </div>
               <div>
-                <p className="text-sm font-medium text-stone-900">Quick Responder</p>
+                <p className="text-sm font-medium text-stone-800">Quick Responder</p>
                 <p className="text-xs text-stone-500">Usually responds within {vendor.responseTime || '< 2 hours'}</p>
               </div>
             </div>
@@ -311,17 +311,17 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                 {activeTab === 'About' && (
                   <div className="space-y-6">
                     <div>
-                      <h3 className="text-lg font-semibold text-stone-900 mb-3">Description</h3>
+                      <h3 className="text-lg font-semibold text-stone-800 mb-3">Description</h3>
                       <p className="text-stone-600 leading-relaxed">{vendor.description}</p>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-white p-5 rounded-xl border border-stone-100">
                         <div className="flex items-center gap-2 text-xs text-stone-400 mb-2"><Users size={14} className="text-pink-500" /> Capacity</div>
-                        <div className="font-semibold text-stone-900">{vendor.capacity || "300 - 1500 Guests"}</div>
+                        <div className="font-semibold text-stone-800">{vendor.capacity || "300 - 1500 Guests"}</div>
                       </div>
                       <div className="bg-white p-5 rounded-xl border border-stone-100">
                         <div className="flex items-center gap-2 text-xs text-stone-400 mb-2"><Clock size={14} className="text-pink-500" /> Response</div>
-                        <div className="font-semibold text-stone-900">{vendor.responseTime || "< 2 hours"}</div>
+                        <div className="font-semibold text-stone-800">{vendor.responseTime || "< 2 hours"}</div>
                       </div>
                     </div>
                     <div className="bg-gradient-to-r from-pink-50 to-purple-50 p-4 rounded-xl border border-pink-100">
@@ -342,7 +342,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                   <div className="space-y-6">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h3 className="text-lg font-semibold text-stone-900">Our Work</h3>
+                        <h3 className="text-lg font-semibold text-stone-800">Our Work</h3>
                         <p className="text-sm text-stone-500">Browse photos from real events</p>
                       </div>
                       <div className="flex items-center gap-2 text-sm text-stone-400">
@@ -388,7 +388,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                 {activeTab === 'Videos' && (
                   <div className="space-y-6">
                     <div>
-                      <h3 className="text-lg font-semibold text-stone-900">Event Videos</h3>
+                      <h3 className="text-lg font-semibold text-stone-800">Event Videos</h3>
                       <p className="text-sm text-stone-500">Watch our work in action</p>
                     </div>
                     <div className="relative aspect-video rounded-2xl overflow-hidden bg-stone-900 group cursor-pointer">
@@ -447,7 +447,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                         <div key={i} className="bg-white p-5 rounded-xl border border-stone-100 hover:border-pink-200 transition-all">
                           <div className="flex justify-between items-start mb-4">
                             <div>
-                              <h4 className="font-semibold text-stone-900">{slab.label}</h4>
+                              <h4 className="font-semibold text-stone-800">{slab.label}</h4>
                               <div className="text-xl font-bold text-pink-600 mt-1">{slab.price}</div>
                             </div>
                             <div className="p-2 bg-stone-50 rounded-lg text-stone-400"><Sparkles size={16} /></div>
@@ -481,7 +481,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                   <div className="space-y-6">
                     <div className="max-w-xl mx-auto">
                       <div className="text-center mb-6">
-                        <h3 className="text-lg font-semibold text-stone-900">Check Availability</h3>
+                        <h3 className="text-lg font-semibold text-stone-800">Check Availability</h3>
                         <p className="text-sm text-stone-500">Select a date to see if we're available</p>
                       </div>
                       <AvailabilityCalendar onDateSelect={handleDateSelect} selectedDate={formData.date} />
@@ -504,7 +504,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                   <div className="space-y-6">
                     <div className="flex items-center gap-6 p-4 bg-white rounded-xl border border-stone-100">
                       <div className="text-center">
-                        <div className="text-4xl font-bold text-stone-900">{vendor.rating}</div>
+                        <div className="text-4xl font-bold text-stone-800">{vendor.rating}</div>
                         <div className="flex justify-center gap-0.5 text-amber-400 my-1">
                           {[...Array(5)].map((_, i) => <Star key={i} size={14} fill={i < Math.floor(vendor.rating) ? "currentColor" : "none"} />)}
                         </div>
@@ -529,7 +529,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                             <div className="flex items-center gap-3">
                               <img src={review.avatar} className="w-10 h-10 rounded-lg object-cover" alt={review.user} />
                               <div>
-                                <div className="font-medium text-stone-900">{review.user}</div>
+                                <div className="font-medium text-stone-800">{review.user}</div>
                                 <div className="text-xs text-stone-400">{review.date} · {review.type}</div>
                               </div>
                             </div>

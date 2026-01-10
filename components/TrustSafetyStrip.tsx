@@ -23,7 +23,7 @@ const TrustSafetyStrip: React.FC = () => {
                             <div>
                                 <div className="flex items-center gap-2 mb-1">
                                     <CheckCircle2 size={12} className="text-emerald-500" />
-                                    <span className="text-sm font-semibold text-stone-900">{p.proof}</span>
+                                    <span className="text-sm font-semibold text-stone-800">{p.proof}</span>
                                 </div>
                                 <div className="text-xs text-stone-500">{p.detail}</div>
                             </div>
@@ -38,7 +38,7 @@ const TrustSafetyStrip: React.FC = () => {
                             <ShieldCheck size={28} />
                         </div>
                         <div>
-                            <h4 className="text-lg font-bold text-stone-900">Zelybra Verified™ Protection</h4>
+                            <h4 className="text-lg font-bold text-stone-800">Zelybra Verified™ Protection</h4>
                             <p className="text-sm text-stone-500 font-light max-w-md">
                                 Every vendor completes our 12-point quality score. Business documents, past work samples, and customer reviews—all verified before they go live.
                             </p>

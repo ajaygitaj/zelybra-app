@@ -45,7 +45,7 @@ const TrustLayer: React.FC = () => {
                             <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center text-pink-600 mb-6 group-hover:bg-white/10 group-hover:text-white transition-all duration-300 shadow-sm">
                                 <p.icon size={24} strokeWidth={1.5} />
                             </div>
-                            <h3 className="text-lg font-bold text-stone-900 group-hover:text-white mb-1 transition-colors duration-300">
+                            <h3 className="text-lg font-bold text-stone-800 group-hover:text-white mb-1 transition-colors duration-300">
                                 {p.title}
                             </h3>
                             <div className="text-xs font-medium uppercase tracking-wider text-pink-600 group-hover:text-pink-300 mb-3 transition-colors duration-300">

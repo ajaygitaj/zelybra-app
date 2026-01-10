@@ -50,7 +50,7 @@ const Navbar: React.FC<NavbarProps> = ({ current, setPage, favoritesCount, booki
                 onClick={() => setPage(link.page)}
                 className={`px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 ${current === link.page
                   ? 'text-pink-600 bg-pink-50'
-                  : 'text-stone-600 hover:text-stone-900 hover:bg-stone-50'
+                  : 'text-stone-600 hover:text-stone-800 hover:bg-stone-50'
                   }`}
               >
                 {link.label}
@@ -83,7 +83,7 @@ const Navbar: React.FC<NavbarProps> = ({ current, setPage, favoritesCount, booki
                 <button
                   onClick={() => setPage(Page.Bookings)}
                   className={`relative p-2.5 rounded-xl transition-all duration-200 ${current === Page.Bookings
-                    ? 'bg-stone-100 text-stone-900'
+                    ? 'bg-stone-100 text-stone-800'
                     : 'text-stone-500 hover:bg-stone-100 hover:text-stone-700'
                     }`}
                   title="My Bookings"
@@ -109,7 +109,7 @@ const Navbar: React.FC<NavbarProps> = ({ current, setPage, favoritesCount, booki
                     className="w-8 h-8 rounded-lg object-cover"
                     alt={user.name}
                   />
-                  <span className="text-sm font-medium text-stone-700 group-hover:text-stone-900">
+                  <span className="text-sm font-medium text-stone-700 group-hover:text-stone-800">
                     {user.name.split(' ')[0]}
                   </span>
                 </button>
@@ -139,7 +139,7 @@ const Navbar: React.FC<NavbarProps> = ({ current, setPage, favoritesCount, booki
             </button>
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className="p-2 text-stone-500 hover:text-stone-900 transition-colors"
+              className="p-2 text-stone-500 hover:text-stone-800 transition-colors"
             >
               {isOpen ? <X size={24} strokeWidth={1.5} /> : <Menu size={24} strokeWidth={1.5} />}
             </button>
@@ -155,7 +155,7 @@ const Navbar: React.FC<NavbarProps> = ({ current, setPage, favoritesCount, booki
               <div className="flex items-center gap-3 p-3 mb-4 bg-stone-50 rounded-xl">
                 <img src={user.avatar} className="w-10 h-10 rounded-lg object-cover" alt={user.name} />
                 <div className="flex-grow">
-                  <div className="font-semibold text-stone-900">{user.name}</div>
+                  <div className="font-semibold text-stone-800">{user.name}</div>
                   <div className="text-xs text-stone-500">{user.email || user.phone}</div>
                 </div>
                 <button

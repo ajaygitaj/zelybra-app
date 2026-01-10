@@ -198,7 +198,7 @@ const InspirationPage: React.FC<InspirationPageProps> = ({ onViewGallery }) => {
                                         <div className="text-xs font-medium text-pink-600 mb-1">
                                             {CELEBRATION_LABELS[gallery.type]}
                                         </div>
-                                        <h3 className="font-semibold text-stone-900 mb-2 group-hover:text-pink-600 transition-colors">
+                                        <h3 className="font-semibold text-stone-800 mb-2 group-hover:text-pink-600 transition-colors">
                                             {gallery.title}
                                         </h3>
                                         <div className="flex items-center gap-3 text-xs text-stone-400">

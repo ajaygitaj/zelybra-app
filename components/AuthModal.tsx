@@ -78,7 +78,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLogin }) => {
       <div className="relative w-full max-w-md bg-white rounded-2xl overflow-hidden shadow-2xl">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 p-2 rounded-lg bg-white/80 text-stone-400 hover:text-stone-900 transition-colors z-10"
+          className="absolute top-4 right-4 p-2 rounded-lg bg-white/80 text-stone-400 hover:text-stone-800 transition-colors z-10"
         >
           <X size={18} />
         </button>

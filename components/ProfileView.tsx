@@ -82,15 +82,15 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onLogout, bookings = []
         {/* Stats */}
         <div className="grid grid-cols-3 divide-x divide-stone-100">
           <button onClick={() => onNavigate?.('bookings')} className="p-5 text-center hover:bg-stone-50 transition-colors">
-            <div className="text-2xl font-bold text-stone-900 mb-0.5">{upcomingEvents.length}</div>
+            <div className="text-2xl font-bold text-stone-800 mb-0.5">{upcomingEvents.length}</div>
             <div className="text-xs text-stone-400">Upcoming</div>
           </button>
           <button onClick={() => onNavigate?.('bookings')} className="p-5 text-center hover:bg-stone-50 transition-colors">
-            <div className="text-2xl font-bold text-stone-900 mb-0.5">{pastEvents.length}</div>
+            <div className="text-2xl font-bold text-stone-800 mb-0.5">{pastEvents.length}</div>
             <div className="text-xs text-stone-400">Completed</div>
           </button>
           <button onClick={() => onNavigate?.('favorites')} className="p-5 text-center hover:bg-stone-50 transition-colors">
-            <div className="text-2xl font-bold text-stone-900 mb-0.5 flex items-center justify-center gap-1">
+            <div className="text-2xl font-bold text-stone-800 mb-0.5 flex items-center justify-center gap-1">
               <Star size={14} className="text-amber-400 fill-amber-400" /> 4.9
             </div>
             <div className="text-xs text-stone-400">Rating</div>
@@ -116,7 +116,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onLogout, bookings = []
           <div className="flex items-center justify-between p-4 border-b border-stone-100">
             <div className="flex items-center gap-2">
               <div className="p-2 bg-pink-50 rounded-lg text-pink-600"><Calendar size={16} /></div>
-              <h2 className="font-semibold text-stone-900">Upcoming Events</h2>
+              <h2 className="font-semibold text-stone-800">Upcoming Events</h2>
             </div>
             <button onClick={() => onNavigate?.('bookings')} className="text-xs text-pink-600 font-medium">View All</button>
           </div>
@@ -127,7 +127,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onLogout, bookings = []
                 <div key={booking.id} className="p-4 flex items-center gap-3 hover:bg-stone-50 transition-colors">
                   <img src={booking.vendorImage} className="w-12 h-12 rounded-lg object-cover" alt={booking.vendorName} />
                   <div className="flex-grow">
-                    <div className="font-medium text-stone-900 text-sm">{booking.vendorName}</div>
+                    <div className="font-medium text-stone-800 text-sm">{booking.vendorName}</div>
                     <div className="flex items-center gap-2 text-xs text-stone-400">
                       <span>{new Date(booking.eventDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
                       <span className="w-1 h-1 rounded-full bg-stone-200" />
@@ -160,7 +160,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onLogout, bookings = []
               <div className="p-2 bg-emerald-50 rounded-lg text-emerald-600"><CreditCard size={18} /></div>
               <ChevronRight size={14} className="text-stone-300 group-hover:text-pink-600" />
             </div>
-            <div className="font-medium text-stone-900 text-sm">Payments</div>
+            <div className="font-medium text-stone-800 text-sm">Payments</div>
             <div className="text-xs text-stone-400">Token & Invoices</div>
           </button>
 
@@ -169,7 +169,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onLogout, bookings = []
               <div className="p-2 bg-blue-50 rounded-lg text-blue-600"><Headphones size={18} /></div>
               <ChevronRight size={14} className="text-stone-300 group-hover:text-pink-600" />
             </div>
-            <div className="font-medium text-stone-900 text-sm">Support</div>
+            <div className="font-medium text-stone-800 text-sm">Support</div>
             <div className="text-xs text-stone-400">Help & Disputes</div>
           </button>
 
@@ -178,7 +178,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onLogout, bookings = []
               <div className="p-2 bg-stone-50 rounded-lg text-stone-600"><CheckCircle2 size={18} /></div>
               <ChevronRight size={14} className="text-stone-300 group-hover:text-pink-600" />
             </div>
-            <div className="font-medium text-stone-900 text-sm">Past Events</div>
+            <div className="font-medium text-stone-800 text-sm">Past Events</div>
             <div className="text-xs text-stone-400">{pastEvents.length} Completed</div>
           </button>
 
@@ -187,7 +187,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onLogout, bookings = []
               <div className="p-2 bg-pink-50 rounded-lg text-pink-600"><Heart size={18} /></div>
               <ChevronRight size={14} className="text-stone-300 group-hover:text-pink-600" />
             </div>
-            <div className="font-medium text-stone-900 text-sm">Saved</div>
+            <div className="font-medium text-stone-800 text-sm">Saved</div>
             <div className="text-xs text-stone-400">Vendors & Packages</div>
           </button>
         </div>
@@ -197,7 +197,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onLogout, bookings = []
           <div className="bg-white rounded-xl border border-stone-100 overflow-hidden">
             <div className="flex items-center gap-2 p-4 border-b border-stone-100">
               <div className="p-2 bg-stone-50 rounded-lg text-stone-600"><Clock size={16} /></div>
-              <h2 className="font-semibold text-stone-900">Recent Activity</h2>
+              <h2 className="font-semibold text-stone-800">Recent Activity</h2>
             </div>
             <div className="p-4 space-y-3">
               {bookings.slice(0, 3).map((booking, idx) => (
@@ -209,7 +209,7 @@ const ProfileView: React.FC<ProfileViewProps> = ({ user, onLogout, bookings = []
                     )}
                   </div>
                   <div className="flex-grow pb-2">
-                    <div className="text-sm font-medium text-stone-900">{booking.vendorName}</div>
+                    <div className="text-sm font-medium text-stone-800">{booking.vendorName}</div>
                     <div className="text-xs text-stone-400">
                       {getStatusLabel(booking.status)} • {new Date(booking.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
                     </div>

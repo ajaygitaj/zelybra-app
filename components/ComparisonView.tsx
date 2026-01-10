@@ -22,7 +22,7 @@ const ComparisonView: React.FC<ComparisonViewProps> = ({
   if (selectedVendors.length === 0) {
     return (
       <div className="max-w-6xl mx-auto px-4 py-24 text-center">
-        <h2 className="text-2xl font-semibold text-stone-900 mb-3">No vendors selected</h2>
+        <h2 className="text-2xl font-semibold text-stone-800 mb-3">No vendors selected</h2>
         <button onClick={onBack} className="text-pink-600 font-medium hover:underline">Go back to explore</button>
       </div>
     );
@@ -40,11 +40,11 @@ const ComparisonView: React.FC<ComparisonViewProps> = ({
       <div className="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-stone-100">
         <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
           <div className="flex items-center gap-3">
-            <button onClick={onBack} className="p-2 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-900 transition-all">
+            <button onClick={onBack} className="p-2 rounded-lg hover:bg-stone-100 text-stone-400 hover:text-stone-800 transition-all">
               <ArrowLeft size={18} />
             </button>
             <div>
-              <h1 className="text-xl font-display font-bold text-stone-900">Compare Vendors</h1>
+              <h1 className="text-xl font-display font-bold text-stone-800">Compare Vendors</h1>
               <p className="text-xs text-stone-400">{selectedVendors.length} vendors selected</p>
             </div>
           </div>
@@ -84,7 +84,7 @@ const ComparisonView: React.FC<ComparisonViewProps> = ({
                         <X size={14} />
                       </button>
                     </div>
-                    <h3 className="font-semibold text-stone-900 mb-1">{v.name}</h3>
+                    <h3 className="font-semibold text-stone-800 mb-1">{v.name}</h3>
                     <div className="flex items-center justify-center gap-1 text-stone-400 text-xs">
                       <MapPin size={10} className="text-pink-500" /> {v.city}
                     </div>
@@ -101,7 +101,7 @@ const ComparisonView: React.FC<ComparisonViewProps> = ({
                 {selectedVendors.map(v => (
                   <td key={`rating-${v.id}`} className="p-5 text-center">
                     <div className="inline-flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-lg border border-stone-100">
-                      <span className="text-lg font-bold text-stone-900">{v.rating}</span>
+                      <span className="text-lg font-bold text-stone-800">{v.rating}</span>
                       <Star size={12} className="text-amber-400 fill-amber-400" />
                     </div>
                     <div className="text-[10px] text-stone-400 mt-1">{v.reviewsCount} reviews</div>

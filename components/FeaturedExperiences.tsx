@@ -47,7 +47,7 @@ const FeaturedExperiences: React.FC<FeaturedExperiencesProps> = ({ onExperienceS
         <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
             <div className="flex items-center justify-between mb-10">
                 <div>
-                    <h2 className="text-3xl font-bold text-stone-900">Featured Experiences</h2>
+                    <h2 className="text-3xl font-bold text-stone-800">Featured Experiences</h2>
                     <p className="text-stone-500 mt-2">Handpicked celebrations curated by our experts</p>
                 </div>
                 <button className="hidden md:flex items-center gap-2 text-fuchsia-600 font-medium hover:text-fuchsia-700 transition">
@@ -74,7 +74,7 @@ const FeaturedExperiences: React.FC<FeaturedExperiencesProps> = ({ onExperienceS
                             </div>
                         </div>
                         <div className="p-5">
-                            <h3 className="font-semibold text-stone-900 group-hover:text-fuchsia-600 transition-colors">
+                            <h3 className="font-semibold text-stone-800 group-hover:text-fuchsia-600 transition-colors">
                                 {exp.title}
                             </h3>
                             <p className="text-sm text-stone-500 mt-1">{exp.description}</p>

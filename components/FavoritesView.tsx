@@ -27,7 +27,7 @@ const FavoritesView: React.FC<FavoritesViewProps> = ({
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Header */}
         <div className="mb-10">
-          <h1 className="text-3xl md:text-4xl font-display font-bold text-stone-900 mb-2">
+          <h1 className="text-3xl md:text-4xl font-display font-bold text-stone-800 mb-2">
             Saved Vendors
           </h1>
           <p className="text-stone-500">
@@ -84,7 +84,7 @@ const FavoritesView: React.FC<FavoritesViewProps> = ({
 
                   {/* Content */}
                   <div className="p-5">
-                    <h3 className="font-semibold text-stone-900 mb-1 group-hover:text-pink-600 transition-colors">
+                    <h3 className="font-semibold text-stone-800 mb-1 group-hover:text-pink-600 transition-colors">
                       {vendor.name}
                     </h3>
                     <div className="flex items-center text-stone-400 text-xs mb-4">
@@ -113,7 +113,7 @@ const FavoritesView: React.FC<FavoritesViewProps> = ({
             <div className="inline-flex items-center justify-center w-16 h-16 bg-pink-50 rounded-full mb-6">
               <Heart size={28} className="text-pink-300" />
             </div>
-            <h2 className="text-xl font-semibold text-stone-900 mb-2">No favorites yet</h2>
+            <h2 className="text-xl font-semibold text-stone-800 mb-2">No favorites yet</h2>
             <p className="text-stone-500 max-w-sm mx-auto text-sm mb-6">
               Start exploring vendors and save your favorites here.
             </p>

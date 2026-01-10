@@ -154,7 +154,7 @@ const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, initialCele
             </div>
           </div>
           <div className="space-y-3">
-            <h2 className="text-2xl font-display font-bold text-stone-900">Finding Your Match</h2>
+            <h2 className="text-2xl font-display font-bold text-stone-800">Finding Your Match</h2>
             <p className="text-stone-500 text-sm">{CELEBRATION_LABELS[data.celebrationType]} in {data.city}</p>
           </div>
           <div className="space-y-3 text-left bg-white p-6 rounded-2xl border border-stone-100">

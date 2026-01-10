@@ -37,7 +37,7 @@ export const Button: React.FC<ButtonProps> = ({
 
     const variants = {
         primary: 'bg-stone-950 text-white hover:bg-violet-600 hover:shadow-elevated hover:shadow-glow-rose hover:-translate-y-0.5 active:translate-y-0',
-        secondary: 'bg-white text-stone-900 border border-stone-200 hover:border-stone-300 hover:bg-stone-50',
+        secondary: 'bg-white text-stone-800 border border-stone-200 hover:border-stone-300 hover:bg-stone-50',
         ghost: 'bg-transparent text-stone-700 hover:bg-stone-100',
         text: 'bg-transparent text-violet-600 hover:text-violet-700 underline-offset-4 hover:underline'
     };
@@ -181,7 +181,7 @@ export const Input: React.FC<InputProps> = ({
                     </span>
                 )}
                 <input
-                    className={`w-full px-4 py-3.5 bg-white border border-stone-200 rounded-xl text-stone-900 placeholder:text-stone-400 transition-all duration-200 focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 ${icon ? 'pl-12' : ''} ${error ? 'border-red-500 focus:ring-red-100' : ''} ${className}`}
+                    className={`w-full px-4 py-3.5 bg-white border border-stone-200 rounded-xl text-stone-800 placeholder:text-stone-400 transition-all duration-200 focus:outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 ${icon ? 'pl-12' : ''} ${error ? 'border-red-500 focus:ring-red-100' : ''} ${className}`}
                     {...props}
                 />
             </div>
