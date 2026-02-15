@@ -125,6 +125,9 @@ export interface Vendor {
   whatsIncluded?: string[];
   whatsExcluded?: string[];
   celebrationTypes?: CelebrationType[];
+  // Zelybra Choice - Featured/Sponsored vendor fields
+  isFeatured?: boolean;
+  featuredRank?: number; // Lower = higher priority in display
 }
 
 export enum VendorVerificationStatus {
@@ -272,6 +275,7 @@ export interface SearchFilters {
   guests?: string;
   budget?: string;
   style?: string;
+  featured?: boolean; // Filter for featured/premium vendors only
 }
 
 // ============================================

@@ -11,10 +11,10 @@ const TrustSafetyStrip: React.FC = () => {
     ];
 
     return (
-        <div className="bg-stone-50 border-y border-stone-100 py-16">
+        <div className="bg-stone-50 border-y border-stone-100 py-8 md:py-16">
             <div className="max-w-7xl mx-auto px-6">
                 {/* Micro-proof grid */}
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-8 lg:gap-12">
                     {proofs.map((p, i) => (
                         <div key={i} className="flex items-start gap-4">
                             <div className="flex-shrink-0 w-10 h-10 bg-white rounded-xl flex items-center justify-center text-pink-600 shadow-sm border border-stone-100">
@@ -32,7 +32,7 @@ const TrustSafetyStrip: React.FC = () => {
                 </div>
 
                 {/* Detailed trust card */}
-                <div className="mt-12 p-8 bg-white rounded-3xl flex flex-col md:flex-row items-center justify-between gap-8 border border-stone-100 shadow-sm">
+                <div className="mt-6 md:mt-12 p-5 md:p-8 bg-white rounded-2xl md:rounded-3xl flex flex-col md:flex-row items-center justify-between gap-4 md:gap-8 border border-stone-100 shadow-sm">
                     <div className="flex items-center gap-6">
                         <div className="bg-gradient-to-br from-pink-900 to-pink-600 text-white p-4 rounded-2xl shadow-lg shadow-pink-900/20">
                             <ShieldCheck size={28} />

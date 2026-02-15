@@ -27,17 +27,17 @@ const IntentReinforcementStrip: React.FC = () => {
     ];
 
     return (
-        <section className="bg-gradient-to-r from-pink-50 to-pink-50/50 py-8 border-y border-pink-100/50">
+        <section className="bg-gradient-to-r from-pink-50 to-pink-50/50 py-4 md:py-8 border-y border-pink-100/50">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-8">
                     {benefits.map((benefit, idx) => (
-                        <div key={idx} className="flex items-start gap-3">
-                            <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-pink-600 flex items-center justify-center text-white">
-                                {benefit.icon}
+                        <div key={idx} className="flex items-start gap-2 md:gap-3">
+                            <div className="flex-shrink-0 w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-gradient-to-br from-pink-500 to-pink-600 flex items-center justify-center text-white">
+                                {React.cloneElement(benefit.icon as React.ReactElement, { size: 16 })}
                             </div>
-                            <div>
-                                <h4 className="font-semibold text-stone-800 text-sm">{benefit.title}</h4>
-                                <p className="text-xs text-stone-500 mt-0.5">{benefit.description}</p>
+                            <div className="min-w-0">
+                                <h4 className="font-semibold text-stone-800 text-xs md:text-sm leading-tight">{benefit.title}</h4>
+                                <p className="text-[10px] md:text-xs text-stone-500 mt-0.5 leading-tight hidden md:block">{benefit.description}</p>
                             </div>
                         </div>
                     ))}

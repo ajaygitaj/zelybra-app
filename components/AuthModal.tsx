@@ -83,21 +83,22 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLogin }) => {
           <X size={18} />
         </button>
 
-        {/* Header */}
-        <div className="bg-stone-950 p-8 text-white relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-pink-600/20 rounded-full blur-3xl -mr-16 -mt-16" />
+        {/* Header - Light Theme with Pink Accent */}
+        <div className="bg-gradient-to-br from-pink-50 via-white to-fuchsia-50 p-8 relative overflow-hidden border-b border-pink-100">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-pink-200/40 rounded-full blur-3xl -mr-16 -mt-16" />
+          <div className="absolute bottom-0 left-0 w-24 h-24 bg-fuchsia-200/30 rounded-full blur-2xl -ml-12 -mb-12" />
           <div className="relative z-10">
-            <div className="text-xs font-medium text-pink-400 mb-2">
+            <div className="text-xs font-bold text-pink-600 mb-2 uppercase tracking-wider">
               {step === 'contact' && 'Quick Sign In'}
               {step === 'otp' && 'Verification'}
               {step === 'details' && 'Almost There'}
             </div>
-            <h2 className="text-2xl font-display font-bold mb-1">
+            <h2 className="text-2xl font-display font-bold text-stone-900 mb-1">
               {step === 'contact' && 'Welcome'}
               {step === 'otp' && 'Enter Code'}
               {step === 'details' && 'Your Profile'}
             </h2>
-            <p className="text-white/50 text-sm">
+            <p className="text-stone-500 text-sm">
               {step === 'contact' && 'Sign in with phone or email - no password needed.'}
               {step === 'otp' && `We've sent a 6-digit code to your ${contactType}.`}
               {step === 'details' && 'Just a few details to personalize your experience.'}
@@ -113,7 +114,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLogin }) => {
               <div
                 key={s}
                 className={`h-1 rounded-full transition-all ${s === step ? 'w-6 bg-pink-600' :
-                    ['contact', 'otp', 'details'].indexOf(step) > idx ? 'w-3 bg-emerald-500' : 'w-3 bg-stone-200'
+                  ['contact', 'otp', 'details'].indexOf(step) > idx ? 'w-3 bg-emerald-500' : 'w-3 bg-stone-200'
                   }`}
               />
             ))}
@@ -175,7 +176,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLogin }) => {
               <button
                 onClick={handleSendOTP}
                 disabled={isLoading || (contactType === 'phone' ? formData.phone.length < 10 : !formData.email.includes('@'))}
-                className="w-full bg-stone-950 hover:bg-pink-600 disabled:bg-stone-300 text-white py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2"
+                className="w-full bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-700 hover:to-fuchsia-700 disabled:from-stone-300 disabled:to-stone-300 text-white py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-pink-600/25"
               >
                 {isLoading ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -209,7 +210,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLogin }) => {
               <button
                 onClick={handleVerifyOTP}
                 disabled={isLoading || formData.otp.length !== 6}
-                className="w-full bg-stone-950 hover:bg-pink-600 disabled:bg-stone-300 text-white py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2"
+                className="w-full bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-700 hover:to-fuchsia-700 disabled:from-stone-300 disabled:to-stone-300 text-white py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-pink-600/25"
               >
                 {isLoading ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -264,7 +265,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onLogin }) => {
               <button
                 onClick={handleComplete}
                 disabled={!formData.name.trim()}
-                className="w-full bg-stone-950 hover:bg-pink-600 disabled:bg-stone-300 text-white py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 mt-2"
+                className="w-full bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-700 hover:to-fuchsia-700 disabled:from-stone-300 disabled:to-stone-300 text-white py-3 rounded-xl font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-lg shadow-pink-600/25 mt-2"
               >
                 Start Celebrating <ArrowRight size={14} />
               </button>

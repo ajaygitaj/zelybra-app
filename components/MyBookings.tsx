@@ -42,6 +42,10 @@ const getReminders = (booking: Booking) => {
 
 const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
   const [expandedBooking, setExpandedBooking] = useState<string | null>(null);
+  const [showMessageModal, setShowMessageModal] = useState<string | null>(null);
+  const [showCancelConfirm, setShowCancelConfirm] = useState<string | null>(null);
+  const [showPaymentModal, setShowPaymentModal] = useState<string | null>(null);
+  const [actionFeedback, setActionFeedback] = useState<{ bookingId: string; type: string; message: string } | null>(null);
 
   const getStatusIndex = (status: BookingStatus) => {
     const idx = TIMELINE_STEPS.findIndex(s => s.status === status);
@@ -164,9 +168,9 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
                           <Bell size={12} className="text-stone-400" />
                           {reminders.map((r, i) => (
                             <span key={i} className={`text-[10px] font-medium px-2 py-1 rounded-md flex items-center gap-1 ${r.color === 'amber' ? 'bg-amber-50 text-amber-700' :
-                                r.color === 'purple' ? 'bg-fuchsia-50 text-fuchsia-700' :
-                                  r.color === 'orange' ? 'bg-orange-50 text-orange-700' :
-                                    r.color === 'emerald' ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600'
+                              r.color === 'purple' ? 'bg-fuchsia-50 text-fuchsia-700' :
+                                r.color === 'orange' ? 'bg-orange-50 text-orange-700' :
+                                  r.color === 'emerald' ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600'
                               }`}>
                               {r.icon} {r.message}
                             </span>
@@ -174,26 +178,163 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
                         </div>
                       )}
 
-                      {/* Expand */}
+                      {/* Expand - View Actions Button */}
                       <button
                         onClick={() => setExpandedBooking(isExpanded ? null : booking.id)}
-                        className="w-full px-5 py-3 bg-stone-950 text-white flex items-center justify-between hover:bg-stone-900 transition-colors"
+                        className="w-full px-6 py-4 bg-stone-950 text-white flex items-center justify-between hover:bg-stone-900 transition-colors rounded-b-2xl"
                       >
-                        <span className="text-xs font-medium">{isExpanded ? 'Hide Details' : 'View Actions'}</span>
-                        {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        <span className="text-base font-semibold">{isExpanded ? 'Hide Details' : 'View Actions'}</span>
+                        {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
                       </button>
 
                       {isExpanded && (
-                        <div className="p-5 bg-stone-50 border-t border-stone-100 grid grid-cols-3 gap-3">
-                          <button className="flex items-center justify-center gap-2 bg-white p-3 rounded-xl border border-stone-100 hover:border-rose-200 text-sm font-medium text-stone-600 hover:text-rose-600 transition-all">
-                            <MessageCircle size={16} /> Message
-                          </button>
-                          <button className="flex items-center justify-center gap-2 bg-white p-3 rounded-xl border border-stone-100 hover:border-fuchsia-200 text-sm font-medium text-stone-600 hover:text-fuchsia-600 transition-all">
-                            <CreditCard size={16} /> Pay
-                          </button>
-                          <button className="flex items-center justify-center gap-2 bg-white p-3 rounded-xl border border-stone-100 hover:border-red-200 text-sm font-medium text-stone-600 hover:text-red-600 transition-all">
-                            <XCircle size={16} /> Cancel
-                          </button>
+                        <div className="p-5 bg-stone-50 border-t border-stone-100 space-y-4">
+                          {/* Action Feedback */}
+                          {actionFeedback?.bookingId === booking.id && (
+                            <div className={`p-3 rounded-xl text-sm font-medium flex items-center gap-2 ${actionFeedback.type === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                              <CheckCircle2 size={16} />
+                              {actionFeedback.message}
+                            </div>
+                          )}
+
+                          {/* Action Buttons - Industry Standard Size */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <button
+                              onClick={() => setShowMessageModal(booking.id)}
+                              className="flex items-center justify-center gap-3 bg-white py-4 px-5 rounded-2xl border border-stone-200 hover:border-pink-300 hover:bg-pink-50 text-base font-semibold text-stone-700 hover:text-pink-600 transition-all"
+                            >
+                              <MessageCircle size={22} /> Message Vendor
+                            </button>
+                            <button
+                              onClick={() => setShowPaymentModal(booking.id)}
+                              className="flex items-center justify-center gap-3 bg-gradient-to-r from-pink-600 to-fuchsia-600 py-4 px-5 rounded-2xl text-base font-bold text-white hover:shadow-xl hover:shadow-pink-600/30 transition-all"
+                            >
+                              <CreditCard size={22} /> Pay Now
+                            </button>
+                            <button
+                              onClick={() => setShowCancelConfirm(booking.id)}
+                              className="flex items-center justify-center gap-3 bg-white py-4 px-5 rounded-2xl border border-stone-200 hover:border-red-300 hover:bg-red-50 text-base font-semibold text-stone-700 hover:text-red-600 transition-all"
+                            >
+                              <XCircle size={22} /> Cancel Booking
+                            </button>
+                          </div>
+
+                          {/* Cancel Confirmation */}
+                          {showCancelConfirm === booking.id && (
+                            <div className="p-4 bg-red-50 border border-red-200 rounded-xl">
+                              <p className="text-sm text-red-800 font-medium mb-3">Are you sure you want to cancel this booking?</p>
+                              <p className="text-xs text-red-600 mb-4">Token amount may be refundable based on cancellation policy.</p>
+                              <div className="flex gap-2">
+                                <button
+                                  onClick={() => {
+                                    setShowCancelConfirm(null);
+                                    setActionFeedback({ bookingId: booking.id, type: 'success', message: 'Cancellation request submitted. Refund will be processed in 5-7 days.' });
+                                    setTimeout(() => setActionFeedback(null), 4000);
+                                  }}
+                                  className="flex-1 bg-red-600 text-white py-2 rounded-lg text-sm font-medium hover:bg-red-700 transition-colors"
+                                >
+                                  Yes, Cancel Booking
+                                </button>
+                                <button
+                                  onClick={() => setShowCancelConfirm(null)}
+                                  className="flex-1 bg-white text-stone-600 py-2 rounded-lg text-sm font-medium border border-stone-200 hover:bg-stone-50 transition-colors"
+                                >
+                                  Keep Booking
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Message Modal */}
+                          {showMessageModal === booking.id && (
+                            <div className="p-4 bg-white border border-pink-200 rounded-xl">
+                              <div className="flex items-center justify-between mb-3">
+                                <h4 className="font-semibold text-stone-800">Message {booking.vendorName}</h4>
+                                <button onClick={() => setShowMessageModal(null)} className="text-stone-400 hover:text-stone-600">
+                                  <XCircle size={18} />
+                                </button>
+                              </div>
+                              <textarea
+                                placeholder="Type your message here..."
+                                className="w-full p-3 border border-stone-200 rounded-xl text-sm resize-none h-24 focus:outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100"
+                              />
+                              <div className="flex gap-2 mt-3">
+                                <button
+                                  onClick={() => {
+                                    setShowMessageModal(null);
+                                    setActionFeedback({ bookingId: booking.id, type: 'success', message: 'Message sent to vendor!' });
+                                    setTimeout(() => setActionFeedback(null), 3000);
+                                  }}
+                                  className="flex-1 bg-gradient-to-r from-pink-600 to-fuchsia-600 text-white py-2.5 rounded-lg text-sm font-medium hover:shadow-lg transition-all"
+                                >
+                                  Send Message
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Payment Modal */}
+                          {showPaymentModal === booking.id && (
+                            <div className="p-5 bg-gradient-to-br from-pink-50 to-fuchsia-50 border border-pink-200 rounded-2xl">
+                              <div className="flex items-center justify-between mb-4">
+                                <h4 className="font-bold text-lg text-stone-900">Complete Payment</h4>
+                                <button onClick={() => setShowPaymentModal(null)} className="text-stone-400 hover:text-stone-600">
+                                  <XCircle size={20} />
+                                </button>
+                              </div>
+
+                              {/* Payment Summary */}
+                              <div className="bg-white rounded-xl p-4 mb-4 border border-stone-100">
+                                <div className="flex justify-between items-center mb-2">
+                                  <span className="text-stone-500 text-sm">Booking Amount</span>
+                                  <span className="font-semibold text-stone-800">{booking.price}</span>
+                                </div>
+                                <div className="flex justify-between items-center mb-2">
+                                  <span className="text-stone-500 text-sm">Token Paid</span>
+                                  <span className="text-emerald-600 font-medium">- ₹{(booking.tokenAmount || 0).toLocaleString()}</span>
+                                </div>
+                                <div className="border-t border-stone-100 pt-2 mt-2">
+                                  <div className="flex justify-between items-center">
+                                    <span className="font-semibold text-stone-800">Balance Due</span>
+                                    <span className="font-bold text-lg text-pink-600">₹{((parseInt(booking.price?.replace(/[^\d]/g, '') || '0') - (booking.tokenAmount || 0))).toLocaleString()}</span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Payment Options */}
+                              <div className="space-y-3 mb-4">
+                                <button className="w-full flex items-center gap-4 bg-white p-4 rounded-xl border border-stone-200 hover:border-pink-300 transition-all">
+                                  <div className="w-12 h-12 bg-emerald-100 rounded-xl flex items-center justify-center">
+                                    <span className="text-emerald-700 font-bold text-sm">UPI</span>
+                                  </div>
+                                  <div className="text-left">
+                                    <div className="font-semibold text-stone-800">UPI Payment</div>
+                                    <div className="text-xs text-stone-500">GPay, PhonePe, Paytm & more</div>
+                                  </div>
+                                </button>
+                                <button className="w-full flex items-center gap-4 bg-white p-4 rounded-xl border border-stone-200 hover:border-pink-300 transition-all">
+                                  <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                                    <CreditCard size={24} className="text-blue-600" />
+                                  </div>
+                                  <div className="text-left">
+                                    <div className="font-semibold text-stone-800">Card Payment</div>
+                                    <div className="text-xs text-stone-500">Credit/Debit Cards</div>
+                                  </div>
+                                </button>
+                              </div>
+
+                              <button
+                                onClick={() => {
+                                  setShowPaymentModal(null);
+                                  setActionFeedback({ bookingId: booking.id, type: 'success', message: 'Payment successful! Booking confirmed.' });
+                                  setTimeout(() => setActionFeedback(null), 4000);
+                                }}
+                                className="w-full bg-gradient-to-r from-pink-600 to-fuchsia-600 text-white py-4 rounded-xl font-bold text-base hover:shadow-xl hover:shadow-pink-600/30 transition-all"
+                              >
+                                Pay ₹{((parseInt(booking.price?.replace(/[^\d]/g, '') || '0') - (booking.tokenAmount || 0))).toLocaleString()}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -251,8 +392,9 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
             Explore Vendors
           </button>
         </div>
-      )}
-    </div>
+      )
+      }
+    </div >
   );
 };
 

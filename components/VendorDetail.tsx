@@ -22,10 +22,23 @@ interface VendorDetailProps {
   user: UserType | null;
   onRequestAuth: () => void;
   onBookingCreated: (booking: Omit<Booking, 'id' | 'status' | 'bookingDate'>) => void;
+  onProceedToPayment: (data: {
+    eventDate: string;
+    contactInfo: { name: string; phone: string; email: string };
+    tokenAmount: number;
+    totalAmount: number;
+    vendorBooking: {
+      vendorId: string;
+      vendorName: string;
+      vendorImage: string;
+      guestCount: string;
+    };
+  }) => void;
+  onVendorSelect?: (vendorId: string) => void;
 }
 
 const VendorDetail: React.FC<VendorDetailProps> = ({
-  vendorId, onBack, isFavorite = false, onToggleFavorite, user, onRequestAuth, onBookingCreated
+  vendorId, onBack, isFavorite = false, onToggleFavorite, user, onRequestAuth, onBookingCreated, onProceedToPayment, onVendorSelect
 }) => {
   const vendor = MOCK_VENDORS.find(v => v.id === vendorId);
   const [activeTab, setActiveTab] = useState('About');
@@ -55,18 +68,24 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) { onRequestAuth(); return; }
-    onBookingCreated({
-      vendorId: vendor.id,
-      vendorName: vendor.name,
-      vendorImage: vendor.image,
-      serviceDate: formData.date || 'Flexible',
-      price: formatPrice(basePrice),
-      guestCount: formData.guests || 'Unspecified',
+
+    // Navigate to payment page with vendor booking details
+    onProceedToPayment({
+      eventDate: formData.date || 'Flexible',
+      contactInfo: {
+        name: user.name,
+        phone: user.phone,
+        email: user.email || ''
+      },
       tokenAmount: tokenAmount,
-      tokenPaid: true,
-      status: BookingStatus.TokenPaid
-    } as any);
-    setIsBookingSuccessful(true);
+      totalAmount: basePrice,
+      vendorBooking: {
+        vendorId: vendor.id,
+        vendorName: vendor.name,
+        vendorImage: vendor.image,
+        guestCount: formData.guests || 'Unspecified'
+      }
+    });
   };
 
   const handleDateSelect = (date: string) => setFormData({ ...formData, date });
@@ -156,10 +175,36 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Tabs Section - inside left column for proper alignment */}
+            <div className="mt-4">
+              <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+                <div className="flex gap-4 overflow-x-auto">
+                  {[
+                    { id: 'About', icon: null },
+                    { id: 'Portfolio', icon: <Image size={14} /> },
+                    { id: 'Videos', icon: <Play size={14} /> },
+                    { id: 'Packages', icon: null },
+                    { id: 'Availability', icon: <CalendarIcon size={14} /> },
+                    { id: 'Reviews', icon: <Star size={14} /> }
+                  ].map(tab => (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`pb-3 text-sm font-medium transition-all relative whitespace-nowrap flex items-center gap-1.5 ${activeTab === tab.id ? 'text-pink-600' : 'text-stone-400 hover:text-stone-600'}`}
+                    >
+                      {tab.icon}
+                      {tab.id}
+                      {activeTab === tab.id && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-pink-600 rounded-full" />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Right: Booking Box + Message */}
-          <div className="lg:col-span-2 space-y-4" id="booking-sidebar">
+          {/* Right: Booking Box + Message - Hidden on Mobile */}
+          <div className="hidden lg:block lg:col-span-2 space-y-4" id="booking-sidebar">
             {/* Pricing Card */}
             <div className="bg-white rounded-2xl border border-stone-200 shadow-lg overflow-hidden">
               {/* Price Header */}
@@ -225,8 +270,8 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                   <button
                     type="submit"
                     className={`w-full py-4 rounded-xl font-bold text-base transition-all flex items-center justify-center gap-2 shadow-md ${isBookingSuccessful
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-gradient-to-r from-pink-600 to-pink-600 text-white hover:from-pink-700 hover:to-pink-700 hover:shadow-lg hover:-translate-y-0.5'
+                      ? 'bg-emerald-500 text-white'
+                      : 'bg-gradient-to-r from-pink-600 to-pink-600 text-white hover:from-pink-700 hover:to-pink-700 hover:shadow-lg hover:-translate-y-0.5'
                       }`}
                     disabled={isBookingSuccessful}
                   >
@@ -278,297 +323,316 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
           </div>
         </div>
 
-        {/* Tabs Section */}
-        <div className="mt-10 border-t border-stone-200 pt-8">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 relative z-10">
-            {/* Main Content */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* Tabs */}
-              <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
-                <div className="flex gap-4 overflow-x-auto">
-                  {[
-                    { id: 'About', icon: null },
-                    { id: 'Portfolio', icon: <Image size={14} /> },
-                    { id: 'Videos', icon: <Play size={14} /> },
-                    { id: 'Packages', icon: null },
-                    { id: 'Availability', icon: <CalendarIcon size={14} /> },
-                    { id: 'Reviews', icon: <Star size={14} /> }
-                  ].map(tab => (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`pb-3 text-sm font-medium transition-all relative whitespace-nowrap flex items-center gap-1.5 ${activeTab === tab.id ? 'text-pink-600' : 'text-stone-400 hover:text-stone-600'}`}
-                    >
-                      {tab.icon}
-                      {tab.id}
-                      {activeTab === tab.id && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-pink-600 rounded-full" />}
+        {/* Tab Content Section - Full Width */}
+        <div className="mt-6">
+          <div>
+            {activeTab === 'About' && (
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-lg font-semibold text-stone-800 mb-3">Description</h3>
+                  <p className="text-stone-600 leading-relaxed">{vendor.description}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-white p-5 rounded-xl border border-stone-100">
+                    <div className="flex items-center gap-2 text-xs text-stone-400 mb-2"><Users size={14} className="text-pink-500" /> Capacity</div>
+                    <div className="font-semibold text-stone-800">{vendor.capacity || "300 - 1500 Guests"}</div>
+                  </div>
+                  <div className="bg-white p-5 rounded-xl border border-stone-100">
+                    <div className="flex items-center gap-2 text-xs text-stone-400 mb-2"><Clock size={14} className="text-pink-500" /> Response</div>
+                    <div className="font-semibold text-stone-800">{vendor.responseTime || "< 2 hours"}</div>
+                  </div>
+                </div>
+                <div className="bg-gradient-to-r from-pink-50 to-purple-50 p-4 rounded-xl border border-pink-100">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-stone-700">See our work</p>
+                      <p className="text-xs text-stone-500">Browse our portfolio of past events</p>
+                    </div>
+                    <button onClick={() => setActiveTab('Portfolio')} className="flex items-center gap-2 bg-pink-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-pink-700 transition">
+                      <Image size={14} /> View Portfolio
                     </button>
-                  ))}
+                  </div>
                 </div>
               </div>
+            )}
 
-              <div>
-                {activeTab === 'About' && (
-                  <div className="space-y-6">
+            {activeTab === 'Portfolio' && (
+              <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-semibold text-stone-800">Our Work</h3>
+                    <p className="text-sm text-stone-500">Browse photos from real events</p>
+                  </div>
+                  <div className="flex items-center gap-2 text-sm text-stone-400">
+                    <Camera size={14} /> {vendor.completedBookings || 89}+ events
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {[
+                    'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80',
+                    'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=600&q=80',
+                    'https://images.unsplash.com/photo-1469371670807-013ccf25f16a?auto=format&fit=crop&w=600&q=80',
+                    'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=600&q=80',
+                    'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=600&q=80',
+                    'https://images.unsplash.com/photo-1464349095431-e9a21285b19f?auto=format&fit=crop&w=600&q=80',
+                  ].map((img, i) => (
+                    <div key={i} className="relative aspect-square rounded-xl overflow-hidden group cursor-pointer">
+                      <img src={img} alt={`Portfolio ${i + 1}`} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center">
+                        <ExternalLink size={24} className="text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {['Wedding', 'Engagement', 'Birthday', 'Corporate', 'Anniversary'].map(type => (
+                    <span key={type} className="px-3 py-1.5 bg-stone-100 text-stone-600 text-xs font-medium rounded-full">{type}</span>
+                  ))}
+                </div>
+                <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-4 rounded-xl border border-purple-100">
+                  <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="text-lg font-semibold text-stone-800 mb-3">Description</h3>
-                      <p className="text-stone-600 leading-relaxed">{vendor.description}</p>
+                      <p className="text-sm font-medium text-stone-700">Watch our events come alive</p>
+                      <p className="text-xs text-stone-500">See video highlights from past celebrations</p>
                     </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-white p-5 rounded-xl border border-stone-100">
-                        <div className="flex items-center gap-2 text-xs text-stone-400 mb-2"><Users size={14} className="text-pink-500" /> Capacity</div>
-                        <div className="font-semibold text-stone-800">{vendor.capacity || "300 - 1500 Guests"}</div>
-                      </div>
-                      <div className="bg-white p-5 rounded-xl border border-stone-100">
-                        <div className="flex items-center gap-2 text-xs text-stone-400 mb-2"><Clock size={14} className="text-pink-500" /> Response</div>
-                        <div className="font-semibold text-stone-800">{vendor.responseTime || "< 2 hours"}</div>
-                      </div>
-                    </div>
-                    <div className="bg-gradient-to-r from-pink-50 to-purple-50 p-4 rounded-xl border border-pink-100">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-stone-700">See our work</p>
-                          <p className="text-xs text-stone-500">Browse our portfolio of past events</p>
-                        </div>
-                        <button onClick={() => setActiveTab('Portfolio')} className="flex items-center gap-2 bg-pink-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-pink-700 transition">
-                          <Image size={14} /> View Portfolio
-                        </button>
-                      </div>
-                    </div>
+                    <button onClick={() => setActiveTab('Videos')} className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 transition">
+                      <Play size={14} /> Watch Videos
+                    </button>
                   </div>
-                )}
-
-                {activeTab === 'Portfolio' && (
-                  <div className="space-y-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-lg font-semibold text-stone-800">Our Work</h3>
-                        <p className="text-sm text-stone-500">Browse photos from real events</p>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-stone-400">
-                        <Camera size={14} /> {vendor.completedBookings || 89}+ events
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                      {[
-                        'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80',
-                        'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=600&q=80',
-                        'https://images.unsplash.com/photo-1469371670807-013ccf25f16a?auto=format&fit=crop&w=600&q=80',
-                        'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=600&q=80',
-                        'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=600&q=80',
-                        'https://images.unsplash.com/photo-1464349095431-e9a21285b19f?auto=format&fit=crop&w=600&q=80',
-                      ].map((img, i) => (
-                        <div key={i} className="relative aspect-square rounded-xl overflow-hidden group cursor-pointer">
-                          <img src={img} alt={`Portfolio ${i + 1}`} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center">
-                            <ExternalLink size={24} className="text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {['Wedding', 'Engagement', 'Birthday', 'Corporate', 'Anniversary'].map(type => (
-                        <span key={type} className="px-3 py-1.5 bg-stone-100 text-stone-600 text-xs font-medium rounded-full">{type}</span>
-                      ))}
-                    </div>
-                    <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-4 rounded-xl border border-purple-100">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-stone-700">Watch our events come alive</p>
-                          <p className="text-xs text-stone-500">See video highlights from past celebrations</p>
-                        </div>
-                        <button onClick={() => setActiveTab('Videos')} className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 transition">
-                          <Play size={14} /> Watch Videos
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === 'Videos' && (
-                  <div className="space-y-6">
-                    <div>
-                      <h3 className="text-lg font-semibold text-stone-800">Event Videos</h3>
-                      <p className="text-sm text-stone-500">Watch our work in action</p>
-                    </div>
-                    <div className="relative aspect-video rounded-2xl overflow-hidden bg-stone-900 group cursor-pointer">
-                      <img src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=80" alt="Featured Video" className="w-full h-full object-cover opacity-80 group-hover:opacity-60 transition" />
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-20 h-20 bg-white/90 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg">
-                          <Play size={32} className="text-pink-600 ml-1" fill="currentColor" />
-                        </div>
-                      </div>
-                      <div className="absolute bottom-4 left-4 right-4">
-                        <div className="bg-black/60 backdrop-blur-sm rounded-lg px-4 py-2">
-                          <p className="text-white font-medium">Priya & Amit's Dream Wedding</p>
-                          <p className="text-white/70 text-sm">4:32 • 2.5M views</p>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      {[
-                        { title: 'Sangeet Night Highlights', duration: '2:15', views: '850K' },
-                        { title: 'Royal Engagement Ceremony', duration: '3:45', views: '1.2M' },
-                        { title: 'Destination Wedding Goa', duration: '5:20', views: '620K' },
-                        { title: 'Corporate Gala Event', duration: '2:50', views: '340K' },
-                      ].map((video, i) => (
-                        <div key={i} className="relative aspect-video rounded-xl overflow-hidden bg-stone-900 group cursor-pointer">
-                          <img src={`https://images.unsplash.com/photo-${1511795409834 + i}-ef04bbd61622?auto=format&fit=crop&w=600&q=80`} alt={video.title} className="w-full h-full object-cover opacity-70 group-hover:opacity-50 transition" />
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="w-12 h-12 bg-white/90 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
-                              <Play size={20} className="text-pink-600 ml-0.5" fill="currentColor" />
-                            </div>
-                          </div>
-                          <div className="absolute bottom-2 left-2 right-2">
-                            <p className="text-white text-sm font-medium truncate">{video.title}</p>
-                            <p className="text-white/60 text-xs">{video.duration} • {video.views} views</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-xl border border-green-100">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-stone-700">Ready to explore packages?</p>
-                          <p className="text-xs text-stone-500">See our pricing and what's included</p>
-                        </div>
-                        <button onClick={() => setActiveTab('Packages')} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition">
-                          <Sparkles size={14} /> View Packages
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === 'Packages' && (
-                  <div className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {(vendor.pricingSlabs || []).map((slab, i) => (
-                        <div key={i} className="bg-white p-5 rounded-xl border border-stone-100 hover:border-pink-200 transition-all">
-                          <div className="flex justify-between items-start mb-4">
-                            <div>
-                              <h4 className="font-semibold text-stone-800">{slab.label}</h4>
-                              <div className="text-xl font-bold text-pink-600 mt-1">{slab.price}</div>
-                            </div>
-                            <div className="p-2 bg-stone-50 rounded-lg text-stone-400"><Sparkles size={16} /></div>
-                          </div>
-                          <ul className="space-y-2 mb-4">
-                            {slab.includes.map((inc, j) => (
-                              <li key={j} className="flex items-center gap-2 text-xs text-stone-500">
-                                <Check size={12} className="text-emerald-500" /> {inc}
-                              </li>
-                            ))}
-                          </ul>
-                          <button className="w-full bg-stone-950 text-white py-2.5 rounded-xl font-medium text-sm hover:bg-pink-600 transition-all">Select</button>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="bg-gradient-to-r from-blue-50 to-cyan-50 p-4 rounded-xl border border-blue-100">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-stone-700">Check your date</p>
-                          <p className="text-xs text-stone-500">See if we're available for your event</p>
-                        </div>
-                        <button onClick={() => setActiveTab('Availability')} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition">
-                          <CalendarIcon size={14} /> Check Availability
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === 'Availability' && (
-                  <div className="space-y-6">
-                    <div className="max-w-xl mx-auto">
-                      <div className="text-center mb-6">
-                        <h3 className="text-lg font-semibold text-stone-800">Check Availability</h3>
-                        <p className="text-sm text-stone-500">Select a date to see if we're available</p>
-                      </div>
-                      <AvailabilityCalendar onDateSelect={handleDateSelect} selectedDate={formData.date} />
-                    </div>
-                    <div className="bg-gradient-to-r from-amber-50 to-orange-50 p-4 rounded-xl border border-amber-100">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-stone-700">See what others say</p>
-                          <p className="text-xs text-stone-500">Read reviews from past clients</p>
-                        </div>
-                        <button onClick={() => setActiveTab('Reviews')} className="flex items-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 transition">
-                          <Star size={14} /> Read Reviews
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {activeTab === 'Reviews' && (
-                  <div className="space-y-6">
-                    <div className="flex items-center gap-6 p-4 bg-white rounded-xl border border-stone-100">
-                      <div className="text-center">
-                        <div className="text-4xl font-bold text-stone-800">{vendor.rating}</div>
-                        <div className="flex justify-center gap-0.5 text-amber-400 my-1">
-                          {[...Array(5)].map((_, i) => <Star key={i} size={14} fill={i < Math.floor(vendor.rating) ? "currentColor" : "none"} />)}
-                        </div>
-                        <div className="text-xs text-stone-400">{vendor.reviewsCount} reviews</div>
-                      </div>
-                      <div className="flex-grow space-y-2">
-                        {[5, 4, 3, 2, 1].map(stars => (
-                          <div key={stars} className="flex items-center gap-3">
-                            <span className="text-xs text-stone-400 w-3">{stars}</span>
-                            <div className="flex-grow h-1.5 bg-stone-100 rounded-full overflow-hidden">
-                              <div className="h-full bg-pink-600 rounded-full" style={{ width: `${stars === 5 ? 85 : stars === 4 ? 10 : 5}%` }} />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-6">
-                      {mockReviews.map(review => (
-                        <div key={review.id} className="pb-6 border-b border-stone-100 last:border-0">
-                          <div className="flex justify-between items-start mb-3">
-                            <div className="flex items-center gap-3">
-                              <img src={review.avatar} className="w-10 h-10 rounded-lg object-cover" alt={review.user} />
-                              <div>
-                                <div className="font-medium text-stone-800">{review.user}</div>
-                                <div className="text-xs text-stone-400">{review.date} · {review.type}</div>
-                              </div>
-                            </div>
-                            <div className="flex gap-0.5 text-amber-400">
-                              {[...Array(5)].map((_, i) => <Star key={i} size={12} fill={i < review.rating ? "currentColor" : "none"} />)}
-                            </div>
-                          </div>
-                          <p className="text-stone-600 text-sm">{review.comment}</p>
-                          <div className="mt-3 flex gap-4">
-                            <button className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-pink-600"><ThumbsUp size={12} /> Helpful</button>
-                            <button className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-pink-600"><MessageSquare size={12} /> Reply</button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="bg-gradient-to-r from-pink-600 to-purple-600 p-6 rounded-2xl text-white">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-lg font-semibold">Ready to book {vendor.name}?</p>
-                          <p className="text-white/80 text-sm">Join {vendor.completedBookings}+ happy customers</p>
-                        </div>
-                        <button
-                          onClick={() => document.getElementById('booking-sidebar')?.scrollIntoView({ behavior: 'smooth' })}
-                          className="flex items-center gap-2 bg-white text-pink-600 px-6 py-3 rounded-xl text-sm font-bold hover:bg-pink-50 transition"
-                        >
-                          Book Now <ArrowRight size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Empty sidebar for tabs section - booking is now at top */}
-            <div className="lg:col-span-1">
-              {/* Placeholder for future content */}
-            </div>
+            {activeTab === 'Videos' && (
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-lg font-semibold text-stone-800">Event Videos</h3>
+                  <p className="text-sm text-stone-500">Watch our work in action</p>
+                </div>
+                <div className="relative aspect-video rounded-2xl overflow-hidden bg-stone-900 group cursor-pointer">
+                  <img src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=80" alt="Featured Video" className="w-full h-full object-cover opacity-80 group-hover:opacity-60 transition" />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="w-20 h-20 bg-white/90 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg">
+                      <Play size={32} className="text-pink-600 ml-1" fill="currentColor" />
+                    </div>
+                  </div>
+                  <div className="absolute bottom-4 left-4 right-4">
+                    <div className="bg-black/60 backdrop-blur-sm rounded-lg px-4 py-2">
+                      <p className="text-white font-medium">Priya & Amit's Dream Wedding</p>
+                      <p className="text-white/70 text-sm">4:32 • 2.5M views</p>
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  {[
+                    { title: 'Sangeet Night Highlights', duration: '2:15', views: '850K' },
+                    { title: 'Royal Engagement Ceremony', duration: '3:45', views: '1.2M' },
+                    { title: 'Destination Wedding Goa', duration: '5:20', views: '620K' },
+                    { title: 'Corporate Gala Event', duration: '2:50', views: '340K' },
+                  ].map((video, i) => (
+                    <div key={i} className="relative aspect-video rounded-xl overflow-hidden bg-stone-900 group cursor-pointer">
+                      <img src={`https://images.unsplash.com/photo-${1511795409834 + i}-ef04bbd61622?auto=format&fit=crop&w=600&q=80`} alt={video.title} className="w-full h-full object-cover opacity-70 group-hover:opacity-50 transition" />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="w-12 h-12 bg-white/90 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
+                          <Play size={20} className="text-pink-600 ml-0.5" fill="currentColor" />
+                        </div>
+                      </div>
+                      <div className="absolute bottom-2 left-2 right-2">
+                        <p className="text-white text-sm font-medium truncate">{video.title}</p>
+                        <p className="text-white/60 text-xs">{video.duration} • {video.views} views</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-xl border border-green-100">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-stone-700">Ready to explore packages?</p>
+                      <p className="text-xs text-stone-500">See our pricing and what's included</p>
+                    </div>
+                    <button onClick={() => setActiveTab('Packages')} className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-emerald-700 transition">
+                      <Sparkles size={14} /> View Packages
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'Packages' && (
+              <div className="space-y-6">
+                {/* Show packages if available */}
+                {vendor.pricingSlabs && vendor.pricingSlabs.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {vendor.pricingSlabs.map((slab, i) => (
+                      <div key={i} className="bg-white p-5 rounded-xl border border-stone-100 hover:border-pink-200 transition-all">
+                        <div className="flex justify-between items-start mb-4">
+                          <div>
+                            <h4 className="font-semibold text-stone-800">{slab.label}</h4>
+                            <div className="text-xl font-bold text-pink-600 mt-1">{slab.price}</div>
+                          </div>
+                          <div className="p-2 bg-stone-50 rounded-lg text-stone-400"><Sparkles size={16} /></div>
+                        </div>
+                        <ul className="space-y-2 mb-4">
+                          {slab.includes.map((inc, j) => (
+                            <li key={j} className="flex items-center gap-2 text-xs text-stone-500">
+                              <Check size={12} className="text-emerald-500" /> {inc}
+                            </li>
+                          ))}
+                        </ul>
+                        <button className="w-full bg-stone-950 text-white py-2.5 rounded-xl font-medium text-sm hover:bg-pink-600 transition-all">Select</button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  /* Fallback when no packages defined */
+                  <div className="bg-white p-8 rounded-xl border border-stone-100 text-center">
+                    <div className="w-16 h-16 bg-pink-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <Sparkles size={28} className="text-pink-600" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-stone-800 mb-2">Custom Packages Available</h3>
+                    <p className="text-stone-500 text-sm mb-4">
+                      This vendor offers customized packages based on your specific requirements.
+                      Contact them to discuss your event needs and get a personalized quote.
+                    </p>
+                    <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                      <button
+                        onClick={() => setShowMessaging(true)}
+                        className="px-6 py-3 bg-pink-600 text-white rounded-xl font-medium text-sm hover:bg-pink-700 transition-all flex items-center justify-center gap-2"
+                      >
+                        <MessageCircle size={16} /> Request Quote
+                      </button>
+                      <button
+                        onClick={() => document.getElementById('booking-sidebar')?.scrollIntoView({ behavior: 'smooth' })}
+                        className="px-6 py-3 border-2 border-stone-800 text-stone-800 rounded-xl font-medium text-sm hover:bg-stone-800 hover:text-white transition-all"
+                      >
+                        Book Consultation
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="bg-gradient-to-r from-blue-50 to-cyan-50 p-4 rounded-xl border border-blue-100">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-stone-700">Check your date</p>
+                      <p className="text-xs text-stone-500">See if we're available for your event</p>
+                    </div>
+                    <button onClick={() => setActiveTab('Availability')} className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition">
+                      <CalendarIcon size={14} /> Check Availability
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'Availability' && (
+              <div className="space-y-6">
+                <div className="max-w-xl mx-auto">
+                  <div className="text-center mb-6">
+                    <h3 className="text-lg font-semibold text-stone-800">Check Availability</h3>
+                    <p className="text-sm text-stone-500">Select a date to see if we're available</p>
+                  </div>
+                  <AvailabilityCalendar onDateSelect={handleDateSelect} selectedDate={formData.date} />
+                </div>
+                <div className="bg-gradient-to-r from-amber-50 to-orange-50 p-4 rounded-xl border border-amber-100">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-stone-700">See what others say</p>
+                      <p className="text-xs text-stone-500">Read reviews from past clients</p>
+                    </div>
+                    <button onClick={() => setActiveTab('Reviews')} className="flex items-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-amber-700 transition">
+                      <Star size={14} /> Read Reviews
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'Reviews' && (
+              <div className="space-y-6">
+                <div className="flex items-center gap-6 p-4 bg-white rounded-xl border border-stone-100">
+                  <div className="text-center">
+                    <div className="text-4xl font-bold text-stone-800">{vendor.rating}</div>
+                    <div className="flex justify-center gap-0.5 text-amber-400 my-1">
+                      {[...Array(5)].map((_, i) => <Star key={i} size={14} fill={i < Math.floor(vendor.rating) ? "currentColor" : "none"} />)}
+                    </div>
+                    <div className="text-xs text-stone-400">{vendor.reviewsCount} reviews</div>
+                  </div>
+                  <div className="flex-grow space-y-2">
+                    {[5, 4, 3, 2, 1].map(stars => (
+                      <div key={stars} className="flex items-center gap-3">
+                        <span className="text-xs text-stone-400 w-3">{stars}</span>
+                        <div className="flex-grow h-1.5 bg-stone-100 rounded-full overflow-hidden">
+                          <div className="h-full bg-pink-600 rounded-full" style={{ width: `${stars === 5 ? 85 : stars === 4 ? 10 : 5}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-6">
+                  {mockReviews.map(review => (
+                    <div key={review.id} className="pb-6 border-b border-stone-100 last:border-0">
+                      <div className="flex justify-between items-start mb-3">
+                        <div className="flex items-center gap-3">
+                          <img src={review.avatar} className="w-10 h-10 rounded-lg object-cover" alt={review.user} />
+                          <div>
+                            <div className="font-medium text-stone-800">{review.user}</div>
+                            <div className="text-xs text-stone-400">{review.date} · {review.type}</div>
+                          </div>
+                        </div>
+                        <div className="flex gap-0.5 text-amber-400">
+                          {[...Array(5)].map((_, i) => <Star key={i} size={12} fill={i < review.rating ? "currentColor" : "none"} />)}
+                        </div>
+                      </div>
+                      <p className="text-stone-600 text-sm">{review.comment}</p>
+                      <div className="mt-3 flex gap-4">
+                        <button className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-pink-600"><ThumbsUp size={12} /> Helpful</button>
+                        <button className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-pink-600"><MessageSquare size={12} /> Reply</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-gradient-to-r from-pink-600 to-purple-600 p-6 rounded-2xl text-white">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-lg font-semibold">Ready to book {vendor.name}?</p>
+                      <p className="text-white/80 text-sm">Join {vendor.completedBookings}+ happy customers</p>
+                    </div>
+                    <button
+                      onClick={() => document.getElementById('booking-sidebar')?.scrollIntoView({ behavior: 'smooth' })}
+                      className="flex items-center gap-2 bg-white text-pink-600 px-6 py-3 rounded-xl text-sm font-bold hover:bg-pink-50 transition"
+                    >
+                      Book Now <ArrowRight size={16} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Mobile Sticky Booking Bar */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-stone-200 px-4 py-3 z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex-shrink-0">
+            <p className="text-xs text-stone-500">Starting from</p>
+            <p className="text-lg font-bold text-stone-900">{vendor.price}</p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setShowMessaging(true)}
+              className="px-4 py-3.5 rounded-xl border border-stone-200 flex items-center justify-center gap-2 text-stone-600 font-semibold hover:bg-stone-50 transition-all"
+            >
+              <MessageCircle size={18} />
+            </button>
+            <button
+              onClick={handleFormSubmit}
+              className="bg-gradient-to-r from-pink-600 to-fuchsia-600 text-white font-bold py-3.5 px-5 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-pink-600/30"
+            >
+              Book Now <ArrowRight size={18} />
+            </button>
           </div>
         </div>
       </div>

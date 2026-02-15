@@ -1,9 +1,10 @@
 
 import React, { useState, useMemo } from 'react';
 import { MOCK_VENDORS, TOP_CITIES, SERVICE_CATEGORIES } from '../constants';
-import { Star, MapPin, X, Heart, ShieldCheck, ArrowRight, Check, Clock, CheckCircle2, Sparkles } from 'lucide-react';
+import { Star, MapPin, X, Heart, ShieldCheck, ArrowRight, Check, Clock, CheckCircle2, Sparkles, Scale, Square, CheckSquare } from 'lucide-react';
 import { SearchFilters, VendorVerificationStatus, CELEBRATION_LABELS } from '../types';
 import { usePlanningContext } from '../contexts/PlanningContext';
+import ExpertChatModal from './ExpertChatModal';
 
 interface VendorListingsProps {
   initialFilters?: SearchFilters;
@@ -35,20 +36,25 @@ const VendorListings: React.FC<VendorListingsProps> = ({
   const [filterCategory, setFilterCategory] = useState(effectiveCategory);
   const [showVerifiedOnly, setShowVerifiedOnly] = useState(true);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
+  const [showFeaturedOnly, setShowFeaturedOnly] = useState(initialFilters?.featured || false);
+  const [showExpertModal, setShowExpertModal] = useState(false);
 
   const filteredVendors = useMemo(() => {
     return MOCK_VENDORS.filter(v => {
       if (showVerifiedOnly && v.verificationStatus !== VendorVerificationStatus.Approved) {
         return false;
       }
+      if (showFeaturedOnly && !v.isFeatured) {
+        return false;
+      }
       if (filterCity && v.city !== filterCity) return false;
       if (filterCategory && v.category !== filterCategory) return false;
       return true;
     });
-  }, [filterCity, filterCategory, showVerifiedOnly]);
+  }, [filterCity, filterCategory, showVerifiedOnly, showFeaturedOnly]);
 
   return (
-    <div className="min-h-screen bg-stone-25">
+    <div className="min-h-screen bg-stone-25 pb-24 lg:pb-0">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="flex flex-col lg:flex-row gap-8 lg:gap-12">
 
@@ -112,11 +118,15 @@ const VendorListings: React.FC<VendorListingsProps> = ({
               </div>
 
               {/* Concierge CTA */}
-              <div className="bg-stone-950 p-6 rounded-2xl text-white relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-pink-600/20 rounded-full blur-3xl -mr-12 -mt-12" />
-                <h3 className="font-display font-bold text-lg mb-2 relative z-10">Need Help?</h3>
-                <p className="text-white/50 text-sm mb-5 relative z-10">Our concierge team can help you find the perfect vendors.</p>
-                <button className="w-full bg-pink-600 hover:bg-pink-700 text-white py-3 rounded-xl font-semibold text-sm transition-all relative z-10">
+              <div className="bg-gradient-to-br from-pink-50 via-white to-fuchsia-50 p-6 rounded-2xl border border-pink-200 relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-24 h-24 bg-pink-200/40 rounded-full blur-3xl -mr-12 -mt-12" />
+                <div className="absolute bottom-0 left-0 w-20 h-20 bg-fuchsia-200/30 rounded-full blur-2xl -ml-10 -mb-10" />
+                <h3 className="font-display font-bold text-lg mb-2 relative z-10 text-stone-900">Need Help?</h3>
+                <p className="text-stone-500 text-sm mb-5 relative z-10">Our concierge team can help you find the perfect vendors.</p>
+                <button
+                  onClick={() => setShowExpertModal(true)}
+                  className="w-full bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-700 hover:to-fuchsia-700 text-white py-3 rounded-xl font-semibold text-sm transition-all relative z-10 shadow-lg shadow-pink-600/25"
+                >
                   Talk to Expert
                 </button>
               </div>
@@ -140,7 +150,7 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                 </>
               ) : (
                 <h1 className="font-display text-3xl md:text-4xl font-bold text-stone-950 mb-3">
-                  {filterCategory || 'All Vendors'}
+                  {showFeaturedOnly ? '⭐ Premium Vendors' : (filterCategory || 'All Vendors')}
                 </h1>
               )}
               <div className="flex items-center gap-3 text-stone-500 text-sm">
@@ -200,7 +210,7 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                         )}
                       </div>
 
-                      {/* Favorite Button */}
+                      {/* Favorite Button - Top Right */}
                       <button
                         onClick={(e) => { e.stopPropagation(); onToggleFavorite?.(vendor.id); }}
                         className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center hover:scale-110 transition-all shadow-md"
@@ -211,15 +221,17 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                         />
                       </button>
 
-                      {/* Compare Checkbox */}
+                      {/* Compare Button - Bottom Left (above ratings) */}
                       <button
                         onClick={(e) => { e.stopPropagation(); onToggleCompare?.(vendor.id); }}
-                        className={`absolute bottom-3 right-3 w-8 h-8 rounded-lg flex items-center justify-center transition-all ${isComparing
+                        className={`absolute bottom-3 left-3 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg transition-all shadow-md ${isComparing
                           ? 'bg-pink-600 text-white'
-                          : 'bg-white/90 backdrop-blur-sm text-stone-400 hover:text-stone-600'
+                          : 'bg-white/95 backdrop-blur-sm text-stone-600 hover:bg-pink-50 hover:text-pink-600'
                           }`}
+                        title="Add to compare"
                       >
-                        <Check size={16} strokeWidth={2.5} />
+                        {isComparing ? <CheckSquare size={14} /> : <Square size={14} />}
+                        <span className="text-xs font-semibold">Compare</span>
                       </button>
                     </div>
 
@@ -292,17 +304,17 @@ const VendorListings: React.FC<VendorListingsProps> = ({
           </div>
         </div>
 
-        {/* Compare Bar */}
+        {/* Compare Bar - Positioned above BottomNav on mobile */}
         {compareIds.length > 0 && (
-          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-lg px-4">
-            <div className="bg-stone-950 backdrop-blur-xl border border-stone-800 p-4 rounded-2xl shadow-2xl flex items-center justify-between">
+          <div className="fixed bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-lg px-4">
+            <div className="bg-white backdrop-blur-xl border border-pink-200 p-4 rounded-2xl shadow-2xl flex items-center justify-between">
               <div className="flex items-center gap-4 ml-2">
                 <div className="w-10 h-10 rounded-xl bg-pink-600 flex items-center justify-center text-white font-bold">
                   {compareIds.length}
                 </div>
                 <div>
-                  <div className="text-white font-semibold text-sm">Compare Vendors</div>
-                  <div className="text-white/40 text-xs">Select at least 2</div>
+                  <div className="text-stone-800 font-semibold text-sm">Compare Vendors</div>
+                  <div className="text-stone-400 text-xs">Select at least 2</div>
                 </div>
               </div>
               <button
@@ -310,7 +322,7 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                 onClick={onOpenCompare}
                 className={`px-6 py-3 rounded-xl font-semibold text-sm transition-all ${compareIds.length >= 2
                   ? 'bg-pink-600 text-white hover:bg-pink-700'
-                  : 'bg-white/10 text-white/30 cursor-not-allowed'
+                  : 'bg-stone-100 text-stone-400 cursor-not-allowed'
                   }`}
               >
                 Compare Now
@@ -319,6 +331,9 @@ const VendorListings: React.FC<VendorListingsProps> = ({
           </div>
         )}
       </div>
+
+      {/* Expert Chat Modal */}
+      <ExpertChatModal isOpen={showExpertModal} onClose={() => setShowExpertModal(false)} />
     </div>
   );
 };

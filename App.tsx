@@ -31,6 +31,16 @@ import PaymentPage from './components/PaymentPage';
 import InspirationPage from './components/InspirationPage';
 import ServicesPage from './components/ServicesPage';
 import PlanningBanner from './components/PlanningBanner';
+import ZelybraChoice from './components/ZelybraChoice';
+import ResumePlanningBanner from './components/ResumePlanningBanner';
+import RecentlyViewedSection from './components/RecentlyViewedSection';
+import ScrollAnchor from './components/ScrollAnchor';
+import {
+  getPlanningProgress,
+  clearPlanningProgress,
+  addRecentlyViewedVendor,
+  PlanningSession
+} from './services/sessionPersistence';
 import { Sparkles, ArrowRight, ShieldCheck, Zap, Clock } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -48,12 +58,19 @@ const App: React.FC = () => {
     customizations: { addedServices: any[]; removedServiceIds: string[]; totalPrice: number };
   } | null>(null);
   const [vendorSelections, setVendorSelections] = useState<Record<string, string>>({});
-  // Payment flow data
+  // Payment flow data (works for both package and individual vendor bookings)
   const [paymentData, setPaymentData] = useState<{
     eventDate: string;
     contactInfo: { name: string; phone: string; email: string };
     tokenAmount: number;
     totalAmount: number;
+    // Vendor-specific booking (for individual vendor booking flow)
+    vendorBooking?: {
+      vendorId: string;
+      vendorName: string;
+      vendorImage: string;
+      guestCount: string;
+    };
   } | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [user, setUser] = useState<User | null>(() => {
@@ -72,6 +89,12 @@ const App: React.FC = () => {
     const saved = localStorage.getItem('zelybra_bookings');
     return saved ? JSON.parse(saved) : [];
   });
+
+  // Resume Planning Session State
+  const [savedPlanningSession, setSavedPlanningSession] = useState<PlanningSession | null>(() => {
+    return getPlanningProgress();
+  });
+  const [showResumeBanner, setShowResumeBanner] = useState(true);
 
   useEffect(() => {
     localStorage.setItem('zelybra_favorites', JSON.stringify(favorites));
@@ -93,6 +116,25 @@ const App: React.FC = () => {
     }
   }, [user]);
 
+  // Scroll to top when page changes
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [currentPage]);
+
+  // Auto-redirect to Onboarding when navigating to Planning with active session
+  useEffect(() => {
+    if (currentPage === Page.Planning && savedPlanningSession && savedPlanningSession.currentStep > 1) {
+      // User has an active session - skip the planning dashboard and go directly to onboarding
+      if (savedPlanningSession.celebrationType) {
+        setSelectedCelebrationType(savedPlanningSession.celebrationType);
+      }
+      if (savedPlanningSession.city) {
+        setHeroCity(savedPlanningSession.city);
+      }
+      setCurrentPage(Page.Onboarding);
+    }
+  }, [currentPage, savedPlanningSession]);
+
   const handleSearch = (filters: SearchFilters) => {
     setSearchFilters(filters);
     setCurrentPage(Page.Vendors);
@@ -113,6 +155,40 @@ const App: React.FC = () => {
     setHeroCity(city);
     setHeroGuests(guests);
     setCurrentPage(Page.Onboarding);
+  };
+
+  // Resume Planning Handlers
+  const handleResumePlanning = () => {
+    if (savedPlanningSession) {
+      // Set the saved data
+      if (savedPlanningSession.celebrationType) {
+        setSelectedCelebrationType(savedPlanningSession.celebrationType);
+      }
+      if (savedPlanningSession.city) {
+        setHeroCity(savedPlanningSession.city);
+      }
+      // Navigate to onboarding
+      setCurrentPage(Page.Onboarding);
+      setShowResumeBanner(false);
+    }
+  };
+
+  const handleStartFresh = () => {
+    clearPlanningProgress();
+    setSavedPlanningSession(null);
+    setShowResumeBanner(false);
+    setCurrentPage(Page.Onboarding);
+  };
+
+  const handleDismissResumeBanner = () => {
+    setShowResumeBanner(false);
+  };
+
+  // Track vendor views for recently viewed
+  const handleVendorView = (vendorId: string) => {
+    addRecentlyViewedVendor(vendorId);
+    setSelectedVendorId(vendorId);
+    setCurrentPage(Page.VendorDetail);
   };
 
   const handleOnboardingComplete = (data: OnboardingData) => {
@@ -162,36 +238,90 @@ const App: React.FC = () => {
     setCurrentPage(Page.Payment);
   };
 
+  // Handle proceed to payment from VendorDetail (individual vendor booking)
+  const handleVendorProceedToPayment = (data: {
+    eventDate: string;
+    contactInfo: { name: string; phone: string; email: string };
+    tokenAmount: number;
+    totalAmount: number;
+    vendorBooking: {
+      vendorId: string;
+      vendorName: string;
+      vendorImage: string;
+      guestCount: string;
+    };
+  }) => {
+    console.log('Proceeding to payment for vendor:', data);
+    setPaymentData({
+      eventDate: data.eventDate,
+      contactInfo: data.contactInfo,
+      tokenAmount: data.tokenAmount,
+      totalAmount: data.totalAmount,
+      vendorBooking: data.vendorBooking
+    });
+    setCurrentPage(Page.Payment);
+  };
+
   // Called after payment is successful
   const handlePaymentComplete = () => {
-    if (!paymentData || !selectedPackageData || !onboardingData) return;
+    if (!paymentData) return;
 
-    // Create booking after successful payment
-    const newBooking: Booking = {
-      id: `b-${Date.now()}`,
-      userId: user?.id || 'guest',
-      vendorId: (Object.values(vendorSelections)[0] as string) || '',
-      vendorName: 'Package Booking',
-      vendorImage: '',
-      packageId: selectedPackageData.packageId,
-      celebrationType: onboardingData.celebrationType,
-      eventDate: paymentData.eventDate,
-      guestCount: onboardingData?.guestRange || '50-100',
-      status: BookingStatus.TokenPaid,
-      timeline: [{ status: BookingStatus.TokenPaid, timestamp: new Date().toISOString() }],
-      token: {
-        amount: paymentData.tokenAmount,
-        percentage: 10,
-        paidAt: new Date().toISOString(),
-        lockedDate: paymentData.eventDate,
-        lockedVendorId: (Object.values(vendorSelections)[0] as string) || '',
-        cancellationTerms: 'Free cancellation up to 48 hours before event'
-      },
-      totalAmount: paymentData.totalAmount,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
-    setBookings([newBooking, ...bookings]);
+    // Check if this is a vendor-specific booking or package booking
+    if (paymentData.vendorBooking) {
+      // Individual vendor booking
+      const newBooking: Booking = {
+        id: `b-${Date.now()}`,
+        userId: user?.id || 'guest',
+        vendorId: paymentData.vendorBooking.vendorId,
+        vendorName: paymentData.vendorBooking.vendorName,
+        vendorImage: paymentData.vendorBooking.vendorImage,
+        celebrationType: onboardingData?.celebrationType || CelebrationType.Wedding,
+        eventDate: paymentData.eventDate,
+        guestCount: paymentData.vendorBooking.guestCount,
+        status: BookingStatus.TokenPaid,
+        timeline: [{ status: BookingStatus.TokenPaid, timestamp: new Date().toISOString() }],
+        token: {
+          amount: paymentData.tokenAmount,
+          percentage: 15,
+          paidAt: new Date().toISOString(),
+          lockedDate: paymentData.eventDate,
+          lockedVendorId: paymentData.vendorBooking.vendorId,
+          cancellationTerms: 'Free cancellation up to 48 hours before event'
+        },
+        totalAmount: paymentData.totalAmount,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      setBookings([newBooking, ...bookings]);
+    } else if (selectedPackageData && onboardingData) {
+      // Package booking
+      const newBooking: Booking = {
+        id: `b-${Date.now()}`,
+        userId: user?.id || 'guest',
+        vendorId: (Object.values(vendorSelections)[0] as string) || '',
+        vendorName: 'Package Booking',
+        vendorImage: '',
+        packageId: selectedPackageData.packageId,
+        celebrationType: onboardingData.celebrationType,
+        eventDate: paymentData.eventDate,
+        guestCount: onboardingData?.guestRange || '50-100',
+        status: BookingStatus.TokenPaid,
+        timeline: [{ status: BookingStatus.TokenPaid, timestamp: new Date().toISOString() }],
+        token: {
+          amount: paymentData.tokenAmount,
+          percentage: 10,
+          paidAt: new Date().toISOString(),
+          lockedDate: paymentData.eventDate,
+          lockedVendorId: (Object.values(vendorSelections)[0] as string) || '',
+          cancellationTerms: 'Free cancellation up to 48 hours before event'
+        },
+        totalAmount: paymentData.totalAmount,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      setBookings([newBooking, ...bookings]);
+    }
+
     setPaymentData(null); // Clear payment data
     setCurrentPage(Page.Bookings);
   };
@@ -300,6 +430,17 @@ const App: React.FC = () => {
       case Page.Home:
         return (
           <>
+            {/* Resume Planning Banner - show if there's an incomplete session */}
+            {savedPlanningSession && showResumeBanner && savedPlanningSession.currentStep > 1 && (
+              <div className="max-w-7xl mx-auto px-6 pt-6">
+                <ResumePlanningBanner
+                  session={savedPlanningSession}
+                  onResume={handleResumePlanning}
+                  onStartFresh={handleStartFresh}
+                  onDismiss={handleDismissResumeBanner}
+                />
+              </div>
+            )}
             <Hero
               onSearch={(filters) => {
                 setSearchFilters({ category: '', city: '', guests: '', budget: '', ...filters });
@@ -307,8 +448,21 @@ const App: React.FC = () => {
               }}
               onStartOnboarding={handleStartOnboarding}
             />
+            <IntentReinforcementStrip />
+            <ScrollAnchor label="Premium vendors" />
+            <ZelybraChoice onVendorSelect={handleVendorView} onViewAll={() => { setSearchFilters({ featured: true }); setCurrentPage(Page.Vendors); }} />
+            {/* Recently Viewed Section */}
+            <RecentlyViewedSection
+              onVendorSelect={handleVendorView}
+              favorites={favorites}
+              onToggleFavorite={toggleFavorite}
+              compareIds={compareIds}
+              onToggleCompare={toggleCompare}
+            />
+            <ScrollAnchor label="Browse categories" />
             <CategoryGrid onCategorySelect={(cat) => handleSearch({ category: cat, city: '', guests: '', budget: '' })} />
-            <RealWeddings />
+            <ScrollAnchor label="Real celebrations" />
+            <RealWeddings onViewAllStories={() => setCurrentPage(Page.Inspiration)} />
             <TrustSafetyStrip />
           </>
         );
@@ -379,20 +533,41 @@ const App: React.FC = () => {
           />
         ) : null;
       case Page.Payment:
-        return selectedPackageData && onboardingData && paymentData ? (
-          <PaymentPage
-            packageId={selectedPackageData.packageId}
-            customizations={selectedPackageData.customizations}
-            vendorSelections={vendorSelections}
-            celebrationType={onboardingData.celebrationType}
-            eventDate={paymentData.eventDate}
-            contactInfo={paymentData.contactInfo}
-            tokenAmount={paymentData.tokenAmount}
-            totalAmount={paymentData.totalAmount}
-            onPaymentComplete={handlePaymentComplete}
-            onBack={() => setCurrentPage(Page.BookingConfirmation)}
-          />
-        ) : null;
+        // Handle both package bookings and individual vendor bookings
+        if (paymentData) {
+          // Vendor booking (individual vendor)
+          if (paymentData.vendorBooking) {
+            return (
+              <PaymentPage
+                eventDate={paymentData.eventDate}
+                contactInfo={paymentData.contactInfo}
+                tokenAmount={paymentData.tokenAmount}
+                totalAmount={paymentData.totalAmount}
+                vendorBooking={paymentData.vendorBooking}
+                onPaymentComplete={handlePaymentComplete}
+                onBack={() => setCurrentPage(Page.VendorDetail)}
+              />
+            );
+          }
+          // Package booking
+          if (selectedPackageData && onboardingData) {
+            return (
+              <PaymentPage
+                packageId={selectedPackageData.packageId}
+                customizations={selectedPackageData.customizations}
+                vendorSelections={vendorSelections}
+                celebrationType={onboardingData.celebrationType}
+                eventDate={paymentData.eventDate}
+                contactInfo={paymentData.contactInfo}
+                tokenAmount={paymentData.tokenAmount}
+                totalAmount={paymentData.totalAmount}
+                onPaymentComplete={handlePaymentComplete}
+                onBack={() => setCurrentPage(Page.BookingConfirmation)}
+              />
+            );
+          }
+        }
+        return null;
       case Page.Planning:
         return user?.onboardingComplete ? (
           <PlanningDashboard user={user} onVendorSelect={handleVendorSelect} />
@@ -419,6 +594,8 @@ const App: React.FC = () => {
             user={user}
             onRequestAuth={() => setIsAuthModalOpen(true)}
             onBookingCreated={(b) => setBookings([{ ...b, id: `b-${Date.now()}`, status: 'Pending', bookingDate: new Date().toLocaleDateString() }, ...bookings])}
+            onProceedToPayment={handleVendorProceedToPayment}
+            onVendorSelect={handleVendorSelect}
           />
         ) : null;
       case Page.Compare:
@@ -435,7 +612,29 @@ const App: React.FC = () => {
               else if (page === 'home') setCurrentPage(Page.Home);
             }}
           />
-        ) : renderEmptyPlanningState();
+        ) : (
+          <div className="min-h-[85vh] flex flex-col items-center justify-center px-4 sm:px-6 font-inter bg-stone-50">
+            <div className="max-w-md w-full text-center">
+              <div className="w-20 h-20 bg-pink-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Sparkles size={32} className="text-pink-600" />
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold text-stone-900 mb-3">Sign in to Zelybra</h1>
+              <p className="text-stone-500 mb-8">Sign in to save your favorites, track bookings, and get personalized recommendations.</p>
+              <button
+                onClick={() => setIsAuthModalOpen(true)}
+                className="w-full bg-gradient-to-r from-pink-600 to-fuchsia-600 text-white font-bold py-4 px-8 rounded-2xl shadow-lg shadow-pink-600/30 hover:shadow-xl transition-all"
+              >
+                Sign In / Create Account
+              </button>
+              <button
+                onClick={() => setCurrentPage(Page.Home)}
+                className="mt-4 text-stone-500 hover:text-stone-700 text-sm font-medium"
+              >
+                Continue as Guest
+              </button>
+            </div>
+          </div>
+        );
       case Page.Bookings:
         return <MyBookings bookings={bookings} setPage={setCurrentPage} />;
       case Page.Favorites:
@@ -483,7 +682,9 @@ const App: React.FC = () => {
         <Navbar current={currentPage} setPage={setCurrentPage} favoritesCount={favorites.length} bookingsCount={bookings.length} user={user} onAuthClick={() => setIsAuthModalOpen(true)} />
         {showPlanningBanner && <PlanningBanner onEdit={() => setCurrentPage(Page.Home)} />}
         <main className="flex-grow pb-24 lg:pb-0">{renderContent()}</main>
-        <BottomNav current={currentPage} setPage={setCurrentPage} favoritesCount={favorites.length} bookingsCount={bookings.length} hasUser={!!user} />
+        {currentPage !== Page.VendorDetail && (
+          <BottomNav current={currentPage} setPage={setCurrentPage} favoritesCount={favorites.length} bookingsCount={bookings.length} hasUser={!!user} />
+        )}
         <Footer />
         <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} onLogin={setUser} />
       </div>

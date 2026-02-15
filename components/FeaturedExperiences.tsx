@@ -44,11 +44,11 @@ const FeaturedExperiences: React.FC<FeaturedExperiencesProps> = ({ onExperienceS
     ];
 
     return (
-        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-            <div className="flex items-center justify-between mb-10">
+        <section className="py-6 md:py-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+            <div className="flex items-center justify-between mb-4 md:mb-10">
                 <div>
-                    <h2 className="text-3xl font-bold text-stone-800">Featured Experiences</h2>
-                    <p className="text-stone-500 mt-2">Handpicked celebrations curated by our experts</p>
+                    <h2 className="text-xl md:text-2xl lg:text-3xl font-bold text-stone-800">Featured Experiences</h2>
+                    <p className="text-stone-500 mt-1 md:mt-2 text-sm md:text-base">Handpicked celebrations curated by our experts</p>
                 </div>
                 <button className="hidden md:flex items-center gap-2 text-fuchsia-600 font-medium hover:text-fuchsia-700 transition">
                     View All <ArrowRight size={18} />

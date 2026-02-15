@@ -79,8 +79,8 @@ const ServicesPage: React.FC<ServicesPageProps> = ({ onCategorySelect, onContact
 
     return (
         <div className="min-h-screen bg-stone-25">
-            {/* Hero - Matching Home Page Theme */}
-            <div className="relative text-white py-12 md:py-16 px-4 md:px-8 overflow-hidden">
+            {/* Hero - Consistent with Home/Inspiration */}
+            <div className="relative text-white py-12 md:py-20 px-4 sm:px-6 lg:px-8 overflow-hidden min-h-0 md:min-h-[60vh] flex flex-col justify-center">
                 {/* Dark Gradient Background - Same as Home */}
                 <div className="absolute inset-0 bg-gradient-to-br from-stone-950 via-purple-950 to-pink-950" />
 
@@ -92,7 +92,7 @@ const ServicesPage: React.FC<ServicesPageProps> = ({ onCategorySelect, onContact
                 {/* Subtle Grid Pattern */}
                 <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
 
-                <div className="max-w-7xl mx-auto relative z-10">
+                <div className="max-w-7xl mx-auto relative z-10 w-full">
                     <span className="inline-block px-3 py-1 bg-pink-600 rounded-lg text-xs font-medium mb-4">
                         Verified Vendors Only
                     </span>

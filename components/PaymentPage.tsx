@@ -9,14 +9,16 @@ import { Package, Vendor, CelebrationType, CELEBRATION_LABELS } from '../types';
 import { MOCK_PACKAGES, MOCK_VENDORS } from '../constants';
 
 interface PaymentPageProps {
-    packageId: string;
-    customizations: {
+    // Package booking props (optional for vendor bookings)
+    packageId?: string;
+    customizations?: {
         addedServices: any[];
         removedServiceIds: string[];
         totalPrice: number;
     };
-    vendorSelections: Record<string, string>;
-    celebrationType: CelebrationType;
+    vendorSelections?: Record<string, string>;
+    celebrationType?: CelebrationType;
+    // Common props
     eventDate: string;
     contactInfo: {
         name: string;
@@ -27,6 +29,13 @@ interface PaymentPageProps {
     totalAmount: number;
     onPaymentComplete: () => void;
     onBack: () => void;
+    // Vendor booking props (for individual vendor bookings)
+    vendorBooking?: {
+        vendorId: string;
+        vendorName: string;
+        vendorImage: string;
+        guestCount: string;
+    };
 }
 
 type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'wallet';
@@ -34,14 +43,15 @@ type PaymentMethod = 'upi' | 'card' | 'netbanking' | 'wallet';
 const PaymentPage: React.FC<PaymentPageProps> = ({
     packageId,
     customizations,
-    vendorSelections,
+    vendorSelections = {},
     celebrationType,
     eventDate,
     contactInfo,
     tokenAmount,
     totalAmount,
     onPaymentComplete,
-    onBack
+    onBack,
+    vendorBooking
 }) => {
     const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('upi');
     const [upiId, setUpiId] = useState('');
@@ -232,8 +242,8 @@ const PaymentPage: React.FC<PaymentPageProps> = ({
                                             key={method.id}
                                             onClick={() => setSelectedMethod(method.id)}
                                             className={`flex items-start gap-3 p-4 rounded-xl border-2 transition-all text-left ${isSelected
-                                                    ? 'border-pink-500 bg-pink-50'
-                                                    : 'border-stone-200 hover:border-pink-200'
+                                                ? 'border-pink-500 bg-pink-50'
+                                                : 'border-stone-200 hover:border-pink-200'
                                                 }`}
                                         >
                                             <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${isSelected ? 'bg-pink-500 text-white' : 'bg-stone-100 text-stone-600'
@@ -338,8 +348,8 @@ const PaymentPage: React.FC<PaymentPageProps> = ({
                                                     key={bank.id}
                                                     onClick={() => setSelectedBank(bank.id)}
                                                     className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${selectedBank === bank.id
-                                                            ? 'border-pink-500 bg-pink-50'
-                                                            : 'border-stone-200 hover:border-pink-200'
+                                                        ? 'border-pink-500 bg-pink-50'
+                                                        : 'border-stone-200 hover:border-pink-200'
                                                         }`}
                                                 >
                                                     <Building2 size={18} className="text-stone-600" />
@@ -364,8 +374,8 @@ const PaymentPage: React.FC<PaymentPageProps> = ({
                                                     key={wallet.id}
                                                     onClick={() => setSelectedWallet(wallet.id)}
                                                     className={`flex items-center gap-3 p-3 rounded-lg border transition-all ${selectedWallet === wallet.id
-                                                            ? 'border-pink-500 bg-pink-50'
-                                                            : 'border-stone-200 hover:border-pink-200'
+                                                        ? 'border-pink-500 bg-pink-50'
+                                                        : 'border-stone-200 hover:border-pink-200'
                                                         }`}
                                                 >
                                                     <Wallet size={18} className="text-stone-600" />
@@ -401,39 +411,58 @@ const PaymentPage: React.FC<PaymentPageProps> = ({
                         <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-6 sticky top-4">
                             <h3 className="text-lg font-semibold text-stone-800 mb-4">Order Summary</h3>
 
-                            {/* Package */}
-                            {selectedPackage && (
+                            {/* Vendor Booking (Individual vendor) */}
+                            {vendorBooking && (
                                 <div className="flex items-center gap-3 pb-4 border-b border-stone-100 mb-4">
-                                    <div className="w-12 h-12 bg-pink-100 rounded-xl flex items-center justify-center">
-                                        <PackageIcon className="text-pink-600" size={20} />
-                                    </div>
+                                    <img
+                                        src={vendorBooking.vendorImage}
+                                        alt={vendorBooking.vendorName}
+                                        className="w-14 h-14 rounded-xl object-cover"
+                                    />
                                     <div>
-                                        <div className="font-medium text-stone-800">{selectedPackage.name}</div>
+                                        <div className="font-medium text-stone-800">{vendorBooking.vendorName}</div>
                                         <div className="text-sm text-stone-500">
-                                            {CELEBRATION_LABELS[celebrationType]}
+                                            {vendorBooking.guestCount}
                                         </div>
                                     </div>
                                 </div>
                             )}
 
-                            {/* Vendors */}
-                            <div className="space-y-2 mb-4 pb-4 border-b border-stone-100">
-                                <div className="text-sm font-medium text-stone-600 flex items-center gap-2">
-                                    <BadgeCheck size={14} className="text-emerald-500" />
-                                    {selectedVendors.length} Vendors Selected
-                                </div>
-                                {selectedVendors.slice(0, 3).map(({ category, vendor }) => (
-                                    <div key={category} className="text-xs text-stone-500 flex items-center gap-2">
-                                        <Sparkles size={10} className="text-pink-400" />
-                                        {vendor?.name}
+                            {/* Package Booking */}
+                            {!vendorBooking && selectedPackage && (
+                                <>
+                                    <div className="flex items-center gap-3 pb-4 border-b border-stone-100 mb-4">
+                                        <div className="w-12 h-12 bg-pink-100 rounded-xl flex items-center justify-center">
+                                            <PackageIcon className="text-pink-600" size={20} />
+                                        </div>
+                                        <div>
+                                            <div className="font-medium text-stone-800">{selectedPackage.name}</div>
+                                            <div className="text-sm text-stone-500">
+                                                {celebrationType && CELEBRATION_LABELS[celebrationType]}
+                                            </div>
+                                        </div>
                                     </div>
-                                ))}
-                                {selectedVendors.length > 3 && (
-                                    <div className="text-xs text-stone-400">
-                                        +{selectedVendors.length - 3} more vendors
+
+                                    {/* Vendors */}
+                                    <div className="space-y-2 mb-4 pb-4 border-b border-stone-100">
+                                        <div className="text-sm font-medium text-stone-600 flex items-center gap-2">
+                                            <BadgeCheck size={14} className="text-emerald-500" />
+                                            {selectedVendors.length} Vendors Selected
+                                        </div>
+                                        {selectedVendors.slice(0, 3).map(({ category, vendor }) => (
+                                            <div key={category} className="text-xs text-stone-500 flex items-center gap-2">
+                                                <Sparkles size={10} className="text-pink-400" />
+                                                {vendor?.name}
+                                            </div>
+                                        ))}
+                                        {selectedVendors.length > 3 && (
+                                            <div className="text-xs text-stone-400">
+                                                +{selectedVendors.length - 3} more vendors
+                                            </div>
+                                        )}
                                     </div>
-                                )}
-                            </div>
+                                </>
+                            )}
 
                             {/* Event Details */}
                             <div className="space-y-2 mb-4 pb-4 border-b border-stone-100">
@@ -468,8 +497,8 @@ const PaymentPage: React.FC<PaymentPageProps> = ({
                                 onClick={handlePayment}
                                 disabled={!isFormValid()}
                                 className={`w-full flex items-center justify-center gap-2 py-4 rounded-xl font-bold text-base transition-all ${isFormValid()
-                                        ? 'bg-pink-600 text-white hover:bg-pink-700 shadow-lg shadow-pink-200'
-                                        : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                                    ? 'bg-pink-600 text-white hover:bg-pink-700 shadow-lg shadow-pink-200'
+                                    : 'bg-stone-200 text-stone-400 cursor-not-allowed'
                                     }`}
                             >
                                 <Lock size={18} />

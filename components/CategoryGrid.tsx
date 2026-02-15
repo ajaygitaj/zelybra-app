@@ -9,17 +9,17 @@ interface CategoryGridProps {
 
 const CategoryGrid: React.FC<CategoryGridProps> = ({ onCategorySelect }) => {
   return (
-    <section className="py-20 bg-stone-50">
+    <section className="py-8 md:py-20 bg-stone-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="text-center mb-12">
-          <span className="text-xs font-semibold tracking-wide uppercase text-pink-600 mb-3 block">
+        <div className="text-center mb-6 md:mb-12">
+          <span className="text-xs font-semibold tracking-wide uppercase text-pink-600 mb-2 md:mb-3 block">
             Browse by Category
           </span>
-          <h2 className="font-display text-3xl md:text-4xl font-bold text-stone-950 mb-4">
+          <h2 className="font-display text-2xl md:text-3xl lg:text-4xl font-bold text-stone-950 mb-2 md:mb-4">
             Find the Perfect Vendors
           </h2>
-          <p className="text-stone-500 max-w-xl mx-auto">
+          <p className="text-stone-500 max-w-xl mx-auto text-sm md:text-base">
             From venues to photographers, discover verified professionals for every need.
           </p>
         </div>
@@ -54,7 +54,7 @@ const CategoryGrid: React.FC<CategoryGridProps> = ({ onCategorySelect }) => {
         </div>
 
         {/* CTA */}
-        <div className="text-center mt-10">
+        <div className="text-center mt-6 md:mt-10">
           <button
             onClick={() => onCategorySelect('')}
             className="inline-flex items-center gap-2 text-stone-600 hover:text-pink-600 font-medium text-sm transition-colors"

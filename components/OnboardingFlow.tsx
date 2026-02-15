@@ -8,6 +8,7 @@ import {
   ShieldCheck, Search, Navigation,
   Sun, Moon, Palette, PartyPopper, Sparkles
 } from 'lucide-react';
+import { savePlanningProgress, completePlanningSession, getPlanningProgress } from '../services/sessionPersistence';
 
 interface OnboardingFlowProps {
   onComplete: (data: OnboardingData) => void;
@@ -17,8 +18,15 @@ interface OnboardingFlowProps {
 }
 
 const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, initialCelebrationType, initialCity, initialGuests }) => {
-  // Calculate starting step based on pre-filled data
+  // Load any saved session
+  const savedSession = getPlanningProgress();
+
+  // Calculate starting step based on pre-filled data or saved session
   const getStartingStep = () => {
+    // If there's a saved session, resume from there
+    if (savedSession && savedSession.currentStep > 1) {
+      return savedSession.currentStep;
+    }
     if (initialCelebrationType && initialCity && initialGuests) return 4; // Skip to budget
     if (initialCelebrationType && initialCity) return 3; // Skip to guests
     if (initialCelebrationType) return 2; // Skip to city
@@ -31,13 +39,28 @@ const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, initialCele
   const [searchQuery, setSearchQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  const [data, setData] = useState<OnboardingData>({
-    celebrationType: initialCelebrationType || ('' as CelebrationType), // No default - user must select
-    city: initialCity || 'Mumbai',
-    eventDate: '', // Required - no default
-    guestRange: (initialGuests as any) || '50-100',
-    budgetRange: '₹25K-50K',
-    preferences: {}
+  // Initialize data from saved session or props
+  const [data, setData] = useState<OnboardingData>(() => {
+    // If there's a saved session, use its data
+    if (savedSession) {
+      return {
+        celebrationType: savedSession.celebrationType || initialCelebrationType || ('' as CelebrationType),
+        city: savedSession.city || initialCity || 'Mumbai',
+        eventDate: savedSession.eventDate || '',
+        guestRange: savedSession.guestRange || (initialGuests as any) || '50-100',
+        budgetRange: savedSession.budgetRange || '₹25K-50K',
+        preferences: {}
+      };
+    }
+    // Otherwise use props
+    return {
+      celebrationType: initialCelebrationType || ('' as CelebrationType),
+      city: initialCity || 'Mumbai',
+      eventDate: '',
+      guestRange: (initialGuests as any) || '50-100',
+      budgetRange: '₹25K-50K',
+      preferences: {}
+    };
   });
 
   const searchRef = useRef<HTMLDivElement>(null);
@@ -64,10 +87,29 @@ const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, initialCele
       const interval = setInterval(() => {
         setLoadingStep(prev => (prev < loadingSteps.length - 1 ? prev + 1 : prev));
       }, 700);
-      const timeout = setTimeout(() => onComplete(data), 3000);
+      const timeout = setTimeout(() => {
+        // Complete the session when onboarding finishes
+        completePlanningSession();
+        onComplete(data);
+      }, 3000);
       return () => { clearInterval(interval); clearTimeout(timeout); };
     }
   }, [isGenerating]);
+
+  // Auto-save progress whenever step or data changes
+  useEffect(() => {
+    if (step > 1 || data.celebrationType) {
+      savePlanningProgress({
+        currentStep: step,
+        totalSteps: 5,
+        celebrationType: data.celebrationType || undefined,
+        city: data.city,
+        eventDate: data.eventDate,
+        guestRange: data.guestRange,
+        budgetRange: data.budgetRange,
+      });
+    }
+  }, [step, data]);
 
   const filteredCities = TOP_CITIES.filter(c =>
     c.value.toLowerCase().includes(searchQuery.toLowerCase())

@@ -250,7 +250,9 @@ export const MOCK_VENDORS: Vendor[] = [
     ],
     whatsIncluded: ['AC Hall for 6 hours', 'Basic Floral Setup', 'Electricity Backup'],
     whatsExcluded: ['Alcohol License', 'External Decorators Fee'],
-    gallery: ['https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1200&q=80']
+    gallery: ['https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1200&q=80'],
+    isFeatured: true,
+    featuredRank: 1
   },
   {
     id: 'v-venue-2',
@@ -313,7 +315,9 @@ export const MOCK_VENDORS: Vendor[] = [
     responseTime: '< 4 hours',
     responseSLA: 4,
     description: 'A palace in the sky. The ultimate in royal luxury celebrations.',
-    celebrationTypes: [CelebrationType.Wedding, CelebrationType.Engagement, CelebrationType.Anniversary]
+    celebrationTypes: [CelebrationType.Wedding, CelebrationType.Engagement, CelebrationType.Anniversary],
+    isFeatured: true,
+    featuredRank: 2
   },
   {
     id: 'v-venue-5',
@@ -397,7 +401,9 @@ export const MOCK_VENDORS: Vendor[] = [
     responseTime: '< 2 hours',
     responseSLA: 2,
     description: 'Award-winning wedding and event photographer with 15+ years experience.',
-    celebrationTypes: [CelebrationType.Wedding, CelebrationType.Engagement, CelebrationType.Anniversary]
+    celebrationTypes: [CelebrationType.Wedding, CelebrationType.Engagement, CelebrationType.Anniversary],
+    isFeatured: true,
+    featuredRank: 3
   },
   {
     id: 'v-photo-3',
@@ -641,7 +647,9 @@ export const MOCK_VENDORS: Vendor[] = [
     responseTime: '< 2 hours',
     responseSLA: 2,
     description: 'Majestic royal-themed decorations for destination weddings.',
-    celebrationTypes: [CelebrationType.Wedding, CelebrationType.Engagement, CelebrationType.Anniversary]
+    celebrationTypes: [CelebrationType.Wedding, CelebrationType.Engagement, CelebrationType.Anniversary],
+    isFeatured: true,
+    featuredRank: 4
   },
   {
     id: 'v-decor-5',
@@ -683,7 +691,9 @@ export const MOCK_VENDORS: Vendor[] = [
     responseTime: '< 2 hours',
     responseSLA: 2,
     description: 'Celebrity makeup artist specializing in bridal and editorial looks.',
-    celebrationTypes: [CelebrationType.Wedding, CelebrationType.Engagement, CelebrationType.Anniversary]
+    celebrationTypes: [CelebrationType.Wedding, CelebrationType.Engagement, CelebrationType.Anniversary],
+    isFeatured: true,
+    featuredRank: 5
   },
   {
     id: 'v-makeup-2',
