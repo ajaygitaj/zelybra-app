@@ -1,3 +1,5 @@
+'use client';
+
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { CelebrationType, CELEBRATION_LABELS } from '../types';
 
@@ -32,7 +34,7 @@ const STORAGE_KEY = 'zelybra_planning_intent';
 // Provider component
 export const PlanningProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const [planningIntent, setPlanningIntentState] = useState<PlanningIntent>(() => {
-        // Load from localStorage on mount
+        if (typeof window === 'undefined') return defaultIntent;
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
             try {

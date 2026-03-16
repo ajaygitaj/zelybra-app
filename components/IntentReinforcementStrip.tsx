@@ -33,7 +33,7 @@ const IntentReinforcementStrip: React.FC = () => {
                     {benefits.map((benefit, idx) => (
                         <div key={idx} className="flex items-start gap-2 md:gap-3">
                             <div className="flex-shrink-0 w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl bg-gradient-to-br from-pink-500 to-pink-600 flex items-center justify-center text-white">
-                                {React.cloneElement(benefit.icon as React.ReactElement, { size: 16 })}
+                                {React.cloneElement(benefit.icon as React.ReactElement<{ size?: number }>, { size: 16 })}
                             </div>
                             <div className="min-w-0">
                                 <h4 className="font-semibold text-stone-800 text-xs md:text-sm leading-tight">{benefit.title}</h4>

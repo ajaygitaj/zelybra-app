@@ -27,7 +27,7 @@ const MOCK_STATS = {
 const MOCK_RECENT_BOOKINGS = [
     { id: 'B001', vendor: 'The Grand Emerald', customer: 'Priya Sharma', date: '2025-12-25', amount: 150000, token: 22500, status: BookingStatus.VendorConfirmed },
     { id: 'B002', vendor: 'Pixel Perfect Stories', customer: 'Rahul Mehta', date: '2025-12-30', amount: 80000, token: 12000, status: BookingStatus.TokenPaid },
-    { id: 'B003', vendor: 'Celebration Delights', customer: 'Anita Desai', date: '2026-01-05', amount: 120000, token: 18000, status: BookingStatus.FinalPayment },
+    { id: 'B003', vendor: 'Celebration Delights', customer: 'Anita Desai', date: '2026-01-05', amount: 120000, token: 18000, status: BookingStatus.TokenPaid },
     { id: 'B004', vendor: 'Divine Decorators', customer: 'Vikram Singh', date: '2026-01-10', amount: 45000, token: 6750, status: BookingStatus.TokenPaid },
 ];
 
@@ -48,7 +48,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ userRole }) => {
     const [activeTab, setActiveTab] = useState<TabType>('overview');
 
     // Access control
-    if (userRole !== UserRole.Admin && userRole !== UserRole.SuperAdmin) {
+    if (userRole !== UserRole.Admin) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-slate-50">
                 <div className="text-center">
@@ -72,10 +72,11 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ userRole }) => {
         const styles: Record<BookingStatus, string> = {
             [BookingStatus.TokenPaid]: 'bg-violet-50 text-violet-600 border-violet-100',
             [BookingStatus.VendorConfirmed]: 'bg-blue-50 text-blue-600 border-blue-100',
-            [BookingStatus.FinalPayment]: 'bg-fuchsia-50 text-fuchsia-600 border-fuchsia-100',
+            [BookingStatus.FinalPaymentPending]: 'bg-fuchsia-50 text-fuchsia-600 border-fuchsia-100',
             [BookingStatus.EventDay]: 'bg-orange-50 text-orange-600 border-orange-100',
             [BookingStatus.Completed]: 'bg-green-50 text-green-600 border-green-100',
-            [BookingStatus.Cancelled]: 'bg-red-50 text-red-600 border-red-100'
+            [BookingStatus.Cancelled]: 'bg-red-50 text-red-600 border-red-100',
+            [BookingStatus.Disputed]: 'bg-yellow-50 text-yellow-600 border-yellow-100',
         };
         return styles[status] || 'bg-slate-50 text-slate-600 border-slate-100';
     };

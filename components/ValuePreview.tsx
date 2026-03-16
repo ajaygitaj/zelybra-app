@@ -4,7 +4,8 @@ import { OnboardingData, BudgetSplit } from '../types';
 import { Target, Zap, Clock, ArrowRight, ShieldCheck, Sparkles, ChevronRight, Lock } from 'lucide-react';
 
 interface ValuePreviewProps {
-  data: Partial<OnboardingData>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  data: Partial<OnboardingData> & Record<string, any>;
   onConfirm: () => void;
   onExplore: () => void;
 }

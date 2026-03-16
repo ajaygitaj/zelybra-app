@@ -14,7 +14,8 @@ interface PlanningDashboardProps {
 }
 
 const PlanningDashboard: React.FC<PlanningDashboardProps> = ({ user, onVendorSelect }) => {
-  const data = user?.onboardingData;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data = (user as any)?.onboardingData as Record<string, string> | undefined;
   
   // Dynamically filter or generate tasks based on user inputs
   // For this prototype, we'll use the existing tasks but filter by city/relevance if possible

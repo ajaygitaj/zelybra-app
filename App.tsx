@@ -1,3 +1,4 @@
+'use client';
 
 import React, { useState, useEffect } from 'react';
 import { Page, SearchFilters, User, Booking, OnboardingData, UserRole, BookingStatus, CelebrationType, GuestRange } from './types';
@@ -74,24 +75,29 @@ const App: React.FC = () => {
   } | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [user, setUser] = useState<User | null>(() => {
+    if (typeof window === 'undefined') return null;
     const saved = localStorage.getItem('zelybra_user');
     return saved ? JSON.parse(saved) : null;
   });
   const [favorites, setFavorites] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
     const saved = localStorage.getItem('zelybra_favorites');
     return saved ? JSON.parse(saved) : [];
   });
   const [compareIds, setCompareIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
     const saved = localStorage.getItem('zelybra_compare');
     return saved ? JSON.parse(saved) : [];
   });
   const [bookings, setBookings] = useState<Booking[]>(() => {
+    if (typeof window === 'undefined') return [];
     const saved = localStorage.getItem('zelybra_bookings');
     return saved ? JSON.parse(saved) : [];
   });
 
   // Resume Planning Session State
   const [savedPlanningSession, setSavedPlanningSession] = useState<PlanningSession | null>(() => {
+    if (typeof window === 'undefined') return null;
     return getPlanningProgress();
   });
   const [showResumeBanner, setShowResumeBanner] = useState(true);
@@ -472,7 +478,7 @@ const App: React.FC = () => {
             data={intentData}
             onConfirm={() => setCurrentPage(Page.Onboarding)}
             onExplore={() => {
-              setSearchFilters({ city: intentData.city || '', budget: intentData.budget || '', guests: intentData.guestCount || '', category: '' });
+              setSearchFilters({ city: intentData.city || '', budget: (intentData as OnboardingData & { budget?: string }).budget || '', guests: (intentData as OnboardingData & { guestCount?: string }).guestCount || intentData.guestRange || '', category: '' });
               setCurrentPage(Page.Vendors);
             }}
           />
@@ -569,7 +575,7 @@ const App: React.FC = () => {
         }
         return null;
       case Page.Planning:
-        return user?.onboardingComplete ? (
+        return (user as (User & { onboardingComplete?: boolean }) | null)?.onboardingComplete ? (
           <PlanningDashboard user={user} onVendorSelect={handleVendorSelect} />
         ) : renderEmptyPlanningState();
       case Page.Vendors:
@@ -593,7 +599,7 @@ const App: React.FC = () => {
             onToggleFavorite={() => toggleFavorite(selectedVendorId)}
             user={user}
             onRequestAuth={() => setIsAuthModalOpen(true)}
-            onBookingCreated={(b) => setBookings([{ ...b, id: `b-${Date.now()}`, status: 'Pending', bookingDate: new Date().toLocaleDateString() }, ...bookings])}
+            onBookingCreated={(b) => setBookings([{ ...b, id: `b-${Date.now()}`, status: BookingStatus.TokenPaid }, ...bookings])}
             onProceedToPayment={handleVendorProceedToPayment}
             onVendorSelect={handleVendorSelect}
           />
@@ -669,7 +675,7 @@ const App: React.FC = () => {
           />
         );
       default:
-        return <Hero onSearch={handleSearch} onStartOnboarding={() => setCurrentPage(Page.Onboarding)} onIntentCapture={handleHeroIntent} />;
+        return <Hero onSearch={handleSearch} onStartOnboarding={() => setCurrentPage(Page.Onboarding)} />;
     }
   };
 

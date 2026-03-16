@@ -14,14 +14,14 @@ interface MyBookingsProps {
 const TIMELINE_STEPS = [
   { status: BookingStatus.TokenPaid, label: 'Token', icon: Lock, color: 'rose' },
   { status: BookingStatus.VendorConfirmed, label: 'Confirmed', icon: CheckCircle2, color: 'blue' },
-  { status: BookingStatus.FinalPayment, label: 'Paid', icon: CreditCard, color: 'purple' },
+  { status: BookingStatus.FinalPaymentPending, label: 'Paid', icon: CreditCard, color: 'purple' },
   { status: BookingStatus.EventDay, label: 'Event', icon: PartyPopper, color: 'orange' },
   { status: BookingStatus.Completed, label: 'Done', icon: Star, color: 'emerald' }
 ];
 
 const getReminders = (booking: Booking) => {
   const reminders = [];
-  const eventDate = new Date(booking.serviceDate);
+  const eventDate = new Date(booking.eventDate ?? '');
   const today = new Date();
   const daysUntil = Math.ceil((eventDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
@@ -67,7 +67,7 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
     return { circle: 'bg-white text-stone-300 border-stone-200', text: 'text-stone-400' };
   };
 
-  const sorted = [...bookings].sort((a, b) => new Date(a.serviceDate).getTime() - new Date(b.serviceDate).getTime());
+  const sorted = [...bookings].sort((a, b) => new Date(a.eventDate ?? '').getTime() - new Date(b.eventDate ?? '').getTime());
   const upcoming = sorted.filter(b => b.status !== BookingStatus.Completed && b.status !== BookingStatus.Cancelled);
   const past = sorted.filter(b => b.status === BookingStatus.Completed || b.status === BookingStatus.Cancelled);
 
@@ -126,14 +126,14 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
                               <div>
                                 <h3 className="font-semibold text-stone-800 mb-1">{booking.vendorName}</h3>
                                 <div className="flex items-center gap-3 text-xs text-stone-500">
-                                  <span className="flex items-center gap-1"><Calendar size={12} className="text-rose-500" /> {booking.serviceDate}</span>
+                                  <span className="flex items-center gap-1"><Calendar size={12} className="text-rose-500" /> {booking.eventDate}</span>
                                   <span className="flex items-center gap-1"><MapPin size={12} className="text-rose-500" /> {booking.guestCount}</span>
-                                  <span className="flex items-center gap-1"><IndianRupee size={12} className="text-rose-500" /> {booking.price}</span>
+                                  <span className="flex items-center gap-1"><IndianRupee size={12} className="text-rose-500" /> ₹{booking.totalAmount.toLocaleString()}</span>
                                 </div>
                               </div>
-                              {booking.tokenPaid && (
+                              {booking.token && (
                                 <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md flex items-center gap-1">
-                                  <Lock size={10} /> ₹{(booking.tokenAmount || 0).toLocaleString()}
+                                  <Lock size={10} /> ₹{(booking.token.amount || 0).toLocaleString()}
                                 </span>
                               )}
                             </div>
@@ -287,16 +287,16 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
                               <div className="bg-white rounded-xl p-4 mb-4 border border-stone-100">
                                 <div className="flex justify-between items-center mb-2">
                                   <span className="text-stone-500 text-sm">Booking Amount</span>
-                                  <span className="font-semibold text-stone-800">{booking.price}</span>
+                                  <span className="font-semibold text-stone-800">₹{booking.totalAmount.toLocaleString()}</span>
                                 </div>
                                 <div className="flex justify-between items-center mb-2">
                                   <span className="text-stone-500 text-sm">Token Paid</span>
-                                  <span className="text-emerald-600 font-medium">- ₹{(booking.tokenAmount || 0).toLocaleString()}</span>
+                                  <span className="text-emerald-600 font-medium">- ₹{(booking.token?.amount || 0).toLocaleString()}</span>
                                 </div>
                                 <div className="border-t border-stone-100 pt-2 mt-2">
                                   <div className="flex justify-between items-center">
                                     <span className="font-semibold text-stone-800">Balance Due</span>
-                                    <span className="font-bold text-lg text-pink-600">₹{((parseInt(booking.price?.replace(/[^\d]/g, '') || '0') - (booking.tokenAmount || 0))).toLocaleString()}</span>
+                                    <span className="font-bold text-lg text-pink-600">₹{(booking.totalAmount - (booking.token?.amount || 0)).toLocaleString()}</span>
                                   </div>
                                 </div>
                               </div>
@@ -331,7 +331,7 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
                                 }}
                                 className="w-full bg-gradient-to-r from-pink-600 to-fuchsia-600 text-white py-4 rounded-xl font-bold text-base hover:shadow-xl hover:shadow-pink-600/30 transition-all"
                               >
-                                Pay ₹{((parseInt(booking.price?.replace(/[^\d]/g, '') || '0') - (booking.tokenAmount || 0))).toLocaleString()}
+                                Pay ₹{(booking.totalAmount - (booking.token?.amount || 0)).toLocaleString()}
                               </button>
                             </div>
                           )}
@@ -358,7 +358,7 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
                     </div>
                     <div className="flex-grow">
                       <h3 className="font-medium text-stone-700">{booking.vendorName}</h3>
-                      <div className="text-xs text-stone-400">{booking.serviceDate}</div>
+                      <div className="text-xs text-stone-400">{booking.eventDate}</div>
                     </div>
                     <span className={`px-2 py-1 rounded-md text-[10px] font-medium ${booking.status === BookingStatus.Completed ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-600'
                       }`}>

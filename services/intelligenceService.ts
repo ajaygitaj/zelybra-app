@@ -235,7 +235,7 @@ export const calculateMatchScore = (vendor: Vendor, criteria: MatchCriteria): Ma
 // VENDOR RANKING
 // ============================================
 
-export const rankVendors = (vendors: Vendor[], criteria: MatchCriteria): Array<Vendor & { matchScore: MatchScore }> => {
+export const rankVendors = (vendors: Vendor[], criteria: MatchCriteria): Array<Omit<Vendor, 'matchScore'> & { matchScore: MatchScore }> => {
     const scored = vendors.map(vendor => ({
         ...vendor,
         matchScore: calculateMatchScore(vendor, criteria)

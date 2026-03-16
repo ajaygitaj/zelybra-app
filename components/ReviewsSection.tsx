@@ -154,16 +154,16 @@ const ReviewsSection: React.FC<ReviewsSectionProps> = ({
                         <div className="flex justify-between items-start mb-4">
                             <div className="flex items-center gap-4">
                                 <img
-                                    src={review.avatar}
+                                    src={review.userAvatar}
                                     className="w-14 h-14 rounded-2xl object-cover shadow-sm group-hover:scale-105 transition-transform"
-                                    alt={review.user}
+                                    alt={review.userName}
                                 />
                                 <div>
-                                    <div className="font-bold text-slate-900 text-lg mb-0.5">{review.user}</div>
+                                    <div className="font-bold text-slate-900 text-lg mb-0.5">{review.userName}</div>
                                     <div className="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
-                                        <Calendar size={10} /> {review.date}
+                                        <Calendar size={10} /> {review.createdAt}
                                         <span className="w-1 h-1 rounded-full bg-slate-200" />
-                                        {review.eventType || 'Wedding'}
+                                        {review.celebrationType || 'Wedding'}
                                     </div>
                                 </div>
                             </div>
@@ -212,7 +212,7 @@ const ReviewsSection: React.FC<ReviewsSectionProps> = ({
                         <div className="bg-green-50 border-b border-green-100 px-8 py-3 flex items-center gap-3">
                             <CheckCircle2 size={16} className="text-green-600" />
                             <span className="text-xs text-green-700 font-medium">
-                                Verified booking on {completedBooking?.serviceDate || 'Recent'}
+                                Verified booking on {completedBooking?.eventDate || 'Recent'}
                             </span>
                         </div>
 
