@@ -5,6 +5,8 @@ import { Star, MapPin, X, Heart, ShieldCheck, ArrowRight, Check, Clock, CheckCir
 import { SearchFilters, VendorVerificationStatus, CELEBRATION_LABELS } from '../types';
 import { usePlanningContext } from '../contexts/PlanningContext';
 import ExpertChatModal from './ExpertChatModal';
+import { useVendors } from '@/hooks/useVendors';
+import { toVendor } from '@/lib/mappers';
 
 interface VendorListingsProps {
   initialFilters?: SearchFilters;
@@ -39,19 +41,27 @@ const VendorListings: React.FC<VendorListingsProps> = ({
   const [showFeaturedOnly, setShowFeaturedOnly] = useState(initialFilters?.featured || false);
   const [showExpertModal, setShowExpertModal] = useState(false);
 
+  const { data: vendorsData } = useVendors({
+    city: filterCity || undefined,
+    category: filterCategory || undefined,
+    trust_tier: showVerifiedOnly ? 'verified' : undefined,
+    is_featured: showFeaturedOnly ? true : undefined,
+    limit: 50,
+  });
+
   const filteredVendors = useMemo(() => {
+    if (vendorsData?.vendors?.length) {
+      return vendorsData.vendors.map(toVendor);
+    }
+    // Fallback to mock data while DB is not connected
     return MOCK_VENDORS.filter(v => {
-      if (showVerifiedOnly && v.verificationStatus !== VendorVerificationStatus.Approved) {
-        return false;
-      }
-      if (showFeaturedOnly && !v.isFeatured) {
-        return false;
-      }
+      if (showVerifiedOnly && v.verificationStatus !== VendorVerificationStatus.Approved) return false;
+      if (showFeaturedOnly && !v.isFeatured) return false;
       if (filterCity && v.city !== filterCity) return false;
       if (filterCategory && v.category !== filterCategory) return false;
       return true;
     });
-  }, [filterCity, filterCategory, showVerifiedOnly, showFeaturedOnly]);
+  }, [vendorsData, filterCity, filterCategory, showVerifiedOnly, showFeaturedOnly]);
 
   return (
     <div className="min-h-screen bg-stone-25 pb-24 lg:pb-0">

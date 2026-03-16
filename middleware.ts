@@ -6,32 +6,42 @@ export async function middleware(request: NextRequest) {
 
   // Vendor portal — require authenticated user with role='vendor'
   if (pathname.startsWith('/vendor')) {
-    const session = await auth.api.getSession({ headers: request.headers });
+    try {
+      const session = await auth.api.getSession({ headers: request.headers });
 
-    if (!session) {
-      const loginUrl = new URL('/', request.url);
-      loginUrl.searchParams.set('auth', 'login');
-      loginUrl.searchParams.set('redirect', pathname);
-      return NextResponse.redirect(loginUrl);
-    }
+      if (!session) {
+        const loginUrl = new URL('/', request.url);
+        loginUrl.searchParams.set('auth', 'login');
+        loginUrl.searchParams.set('redirect', pathname);
+        return NextResponse.redirect(loginUrl);
+      }
 
-    // Role check — vendor role required
-    const userRole = (session.user as { role?: string }).role;
-    if (userRole !== 'vendor' && userRole !== 'admin') {
+      const userRole = (session.user as { role?: string }).role;
+      if (userRole !== 'vendor' && userRole !== 'admin') {
+        return NextResponse.redirect(new URL('/', request.url));
+      }
+    } catch {
       return NextResponse.redirect(new URL('/', request.url));
     }
   }
 
-  // Admin portal — require admin role
+  // Admin portal — require admin role (bypass in dev preview mode)
   if (pathname.startsWith('/admin')) {
-    const session = await auth.api.getSession({ headers: request.headers });
-
-    if (!session) {
-      return NextResponse.redirect(new URL('/', request.url));
+    if (process.env.ADMIN_DEV_PREVIEW === 'true') {
+      return NextResponse.next();
     }
+    try {
+      const session = await auth.api.getSession({ headers: request.headers });
 
-    const userRole = (session.user as { role?: string }).role;
-    if (userRole !== 'admin') {
+      if (!session) {
+        return NextResponse.redirect(new URL('/', request.url));
+      }
+
+      const userRole = (session.user as { role?: string }).role;
+      if (userRole !== 'admin') {
+        return NextResponse.redirect(new URL('/', request.url));
+      }
+    } catch {
       return NextResponse.redirect(new URL('/', request.url));
     }
   }

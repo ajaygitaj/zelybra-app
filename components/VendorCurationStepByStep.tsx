@@ -7,6 +7,9 @@ import {
 } from 'lucide-react';
 import { Package, PackageService, Vendor, CelebrationType, CELEBRATION_LABELS } from '../types';
 import { MOCK_PACKAGES, MOCK_VENDORS } from '../constants';
+import { useVendors } from '@/hooks/useVendors';
+import { usePackages } from '@/hooks/usePackages';
+import { toVendor, toPackage } from '@/lib/mappers';
 
 interface VendorCurationStepByStepProps {
     packageId: string;
@@ -31,10 +34,17 @@ const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
     onBack,
     onAutoSelectAll
 }) => {
+    const { data: packagesData } = usePackages({});
+    const { data: vendorsData } = useVendors({ city: city || undefined, limit: 100 });
+
     // Get the selected package
     const selectedPackage = useMemo(() => {
+        if (packagesData?.packages?.length) {
+            const found = packagesData.packages.find(p => p.id === packageId);
+            if (found) return toPackage(found);
+        }
         return MOCK_PACKAGES.find(p => p.id === packageId);
-    }, [packageId]);
+    }, [packagesData, packageId]);
 
     // Get all services that need vendors (included + added, minus removed)
     const servicesNeedingVendors = useMemo(() => {
@@ -61,18 +71,14 @@ const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
 
     // Get vendors for current category
     const availableVendors = useMemo(() => {
-        return MOCK_VENDORS.filter(v => {
+        const base = vendorsData?.vendors?.length
+            ? vendorsData.vendors.map(toVendor)
+            : MOCK_VENDORS;
+        return base.filter(v => {
             const matchesCategory = v.category === currentCategory;
-            const matchesCity = !city || v.city === city || v.city === 'Mumbai'; // Fallback to Mumbai
-            const matchesCelebration = !v.celebrationTypes || v.celebrationTypes.includes(celebrationType);
-            return matchesCategory && (matchesCity || true); // Show all for now
-        }).sort((a, b) => {
-            // Sort by match score (best match first)
-            const aScore = a.valueScore || 0;
-            const bScore = b.valueScore || 0;
-            return bScore - aScore;
-        });
-    }, [currentCategory, city, celebrationType]);
+            return matchesCategory;
+        }).sort((a, b) => (b.valueScore || 0) - (a.valueScore || 0));
+    }, [vendorsData, currentCategory]);
 
     // Best match vendor
     const bestMatch = availableVendors[0];
@@ -107,8 +113,9 @@ const VendorCurationStepByStep: React.FC<VendorCurationStepByStepProps> = ({
     // Auto-select best vendors
     const handleAutoSelect = () => {
         const autoSelections: Record<string, string> = {};
+        const allVendors = vendorsData?.vendors?.length ? vendorsData.vendors.map(toVendor) : MOCK_VENDORS;
         categories.forEach(cat => {
-            const vendors = MOCK_VENDORS.filter(v => v.category === cat);
+            const vendors = allVendors.filter(v => v.category === cat);
             if (vendors.length > 0) {
                 const best = vendors.sort((a, b) => (b.valueScore || 0) - (a.valueScore || 0))[0];
                 autoSelections[cat] = best.id;

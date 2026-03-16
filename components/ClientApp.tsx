@@ -1,8 +1,10 @@
 'use client';
 
-// Entry point that renders the existing SPA inside Next.js.
-// 'use client' ensures the entire App tree is client-side rendered.
-// Progressively migrate pages to file-based Next.js routes over time.
-import App from '../App';
+import dynamic from 'next/dynamic';
 
-export { App as ClientApp };
+// Load the SPA with SSR disabled — it uses localStorage extensively
+const App = dynamic(() => import('../App'), { ssr: false });
+
+export function ClientApp() {
+  return <App />;
+}

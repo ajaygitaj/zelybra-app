@@ -7,6 +7,9 @@ import {
 } from 'lucide-react';
 import { Package, PackageService, Vendor, CelebrationType, CELEBRATION_LABELS } from '../types';
 import { MOCK_PACKAGES, MOCK_VENDORS } from '../constants';
+import { useVendors } from '@/hooks/useVendors';
+import { usePackages } from '@/hooks/usePackages';
+import { toVendor, toPackage } from '@/lib/mappers';
 
 interface VendorCurationCombinedProps {
     packageId: string;
@@ -31,10 +34,17 @@ const VendorCurationCombined: React.FC<VendorCurationCombinedProps> = ({
     onComplete,
     onBack
 }) => {
+    const { data: packagesData } = usePackages({});
+    const { data: vendorsData } = useVendors({ city: city || undefined, limit: 100 });
+
     // Get the selected package
     const selectedPackage = useMemo(() => {
+        if (packagesData?.packages?.length) {
+            const found = packagesData.packages.find(p => p.id === packageId);
+            if (found) return toPackage(found);
+        }
         return MOCK_PACKAGES.find(p => p.id === packageId);
-    }, [packageId]);
+    }, [packagesData, packageId]);
 
     // Get all services that need vendors
     const servicesNeedingVendors = useMemo(() => {
@@ -58,10 +68,9 @@ const VendorCurationCombined: React.FC<VendorCurationCombinedProps> = ({
 
     // Get vendors for a category
     const getVendorsForCategory = (category: string) => {
-        return MOCK_VENDORS.filter(v => {
-            const matchesCategory = v.category === category;
-            return matchesCategory;
-        }).sort((a, b) => (b.valueScore || 0) - (a.valueScore || 0));
+        const base = vendorsData?.vendors?.length ? vendorsData.vendors.map(toVendor) : MOCK_VENDORS;
+        return base.filter(v => v.category === category)
+            .sort((a, b) => (b.valueScore || 0) - (a.valueScore || 0));
     };
 
     // Get best match for a category

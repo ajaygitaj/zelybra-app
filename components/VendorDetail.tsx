@@ -13,6 +13,8 @@ import {
 import { User as UserType, Booking, BookingStatus } from '../types';
 import AvailabilityCalendar from './AvailabilityCalendar';
 import StructuredMessaging from './StructuredMessaging';
+import { useVendor } from '@/hooks/useVendor';
+import { toVendor } from '@/lib/mappers';
 
 interface VendorDetailProps {
   vendorId: string;
@@ -40,7 +42,8 @@ interface VendorDetailProps {
 const VendorDetail: React.FC<VendorDetailProps> = ({
   vendorId, onBack, isFavorite = false, onToggleFavorite, user, onRequestAuth, onBookingCreated, onProceedToPayment, onVendorSelect
 }) => {
-  const vendor = MOCK_VENDORS.find(v => v.id === vendorId);
+  const { data: vendorData } = useVendor(vendorId ?? null);
+  const vendor = vendorData?.vendor ? toVendor(vendorData.vendor) : MOCK_VENDORS.find(v => v.id === vendorId);
   const [activeTab, setActiveTab] = useState('About');
   const [formData, setFormData] = useState({ date: '', guests: '100 - 250 Guests', message: '' });
   const [isBookingSuccessful, setIsBookingSuccessful] = useState(false);

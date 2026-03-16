@@ -1,9 +1,9 @@
+/* Import Zelybra design system tokens — must precede @tailwind directives */
+@import '../design-system.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-/* Import Zelybra design system tokens */
-@import '../design-system.css';
 
 @layer base {
   :root {

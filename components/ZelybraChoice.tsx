@@ -3,6 +3,8 @@ import React, { useMemo } from 'react';
 import { Star, Sparkles, ArrowRight, BadgeCheck, MapPin, Crown } from 'lucide-react';
 import { Vendor } from '../types';
 import { MOCK_VENDORS } from '../constants';
+import { useVendors } from '@/hooks/useVendors';
+import { toVendor } from '@/lib/mappers';
 
 interface ZelybraChoiceProps {
     onVendorSelect: (vendorId: string) => void;
@@ -10,12 +12,18 @@ interface ZelybraChoiceProps {
 }
 
 const ZelybraChoice: React.FC<ZelybraChoiceProps> = ({ onVendorSelect, onViewAll }) => {
+    const { data: featuredData } = useVendors({ is_featured: true, limit: 6 });
+
     // Get featured vendors sorted by rank
     const featuredVendors = useMemo(() => {
+        if (featuredData?.vendors?.length) {
+            return featuredData.vendors.map(toVendor)
+                .sort((a, b) => (a.featuredRank || 999) - (b.featuredRank || 999));
+        }
         return MOCK_VENDORS
             .filter(v => v.isFeatured)
             .sort((a, b) => (a.featuredRank || 999) - (b.featuredRank || 999));
-    }, []);
+    }, [featuredData]);
 
     // Format price to show starting from
     const formatPrice = (price: string) => {

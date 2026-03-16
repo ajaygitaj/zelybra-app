@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import { Package, PackageService, CelebrationType, GuestRange, CELEBRATION_LABELS } from '../types';
 import { MOCK_PACKAGES, MOCK_VENDORS } from '../constants';
+import { usePackages } from '@/hooks/usePackages';
+import { toPackage } from '@/lib/mappers';
 
 interface PackageSelectorProps {
     celebrationType: CelebrationType;
@@ -34,13 +36,18 @@ const PackageSelector: React.FC<PackageSelectorProps> = ({
     const [expandedPackageId, setExpandedPackageId] = useState<string | null>(null);
     const [customizations, setCustomizations] = useState<Record<string, PackageCustomization>>({});
 
+    const { data: packagesData } = usePackages({ celebration_type: celebrationType });
+
     // Filter packages by celebration type and guest suitability
     const availablePackages = useMemo(() => {
+        if (packagesData?.packages?.length) {
+            return packagesData.packages.map(toPackage);
+        }
         return MOCK_PACKAGES.filter(pkg =>
             pkg.celebrationType === celebrationType &&
             pkg.guestSuitability.includes(guestRange)
         );
-    }, [celebrationType, guestRange]);
+    }, [packagesData, celebrationType, guestRange]);
 
     // Calculate match score based on guest range and preferences
     const getMatchScore = (pkg: Package): number => {
