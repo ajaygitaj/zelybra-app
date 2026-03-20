@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zelybra-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-03-19",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Static assets served from .open-next/assets
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+
+  // R2 bucket for Next.js ISR incremental cache
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "zelybra-next-cache"
+    }
+  ],
+
+  // Cloudflare Images binding for /cdn-cgi/image/* optimization
+  "images": {
+    "binding": "IMAGES"
+  },
+
+  // Public environment variables (non-secret)
+  "vars": {
+    "NEXT_PUBLIC_API_URL": "https://api.zelybra.com",
+    "NEXT_PUBLIC_APP_URL": "https://zelybra.com",
+    "NEXT_PUBLIC_RAZORPAY_KEY_ID": "rzp_live_REPLACE_ME"
+  }
+}
