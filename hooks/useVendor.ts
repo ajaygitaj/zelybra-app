@@ -13,6 +13,9 @@ export interface VendorService {
   inclusions: string[];
   exclusions: string[];
   is_active: boolean;
+  image_url: string | null;
+  category: string;
+  city: string;
 }
 
 export interface VendorReview {

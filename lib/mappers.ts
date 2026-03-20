@@ -8,12 +8,21 @@ import type { VendorDetail } from '@/hooks/useVendor';
 import type { DbPackage } from '@/hooks/usePackages';
 import { Vendor, VendorVerificationStatus, Package, CelebrationType } from '../types';
 
+function formatRupees(amount: number): string {
+  if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
+  if (amount >= 1000) return `₹${Math.round(amount / 1000)}K`;
+  if (amount > 0) return `₹${amount}`;
+  return 'Price on request';
+}
+
 export function toVendor(v: VendorSummary | VendorDetail): Vendor {
   const minPrice = 'min_price' in v ? v.min_price : 0;
-  const maxPrice = ('max_price' in v ? v.max_price : null);
-  const priceStr = maxPrice
-    ? `₹${(minPrice / 1000).toFixed(0)}K - ₹${(maxPrice / 1000).toFixed(0)}K`
-    : `₹${(minPrice / 1000).toFixed(0)}K+`;
+  const maxPrice = ('max_price' in v ? v.max_price : null) ?? null;
+  const priceStr = minPrice === 0 && !maxPrice
+    ? 'Price on request'
+    : maxPrice
+      ? `${formatRupees(minPrice)} - ${formatRupees(maxPrice)}`
+      : `${formatRupees(minPrice)}+`;
 
   const tierMap: Record<string, Vendor['trustTier']> = {
     curated: 'Curated',
@@ -30,6 +39,7 @@ export function toVendor(v: VendorSummary | VendorDetail): Vendor {
 
   return {
     id: v.id,
+    slug: v.slug,
     name: v.business_name,
     category,
     city,

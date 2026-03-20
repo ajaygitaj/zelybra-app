@@ -37,6 +37,7 @@ export interface User {
   avatar?: string;
   role: UserRole;
   createdAt: string;
+  onboardingComplete?: boolean;
 }
 
 export enum UserRole {
@@ -128,6 +129,7 @@ export interface Vendor {
   // Zelybra Choice - Featured/Sponsored vendor fields
   isFeatured?: boolean;
   featuredRank?: number; // Lower = higher priority in display
+  slug?: string;
 }
 
 export enum VendorVerificationStatus {
@@ -248,7 +250,7 @@ export enum Page {
   Vendors = 'vendors',
   Planning = 'planning',
   Inspiration = 'inspiration',
-  Services = 'services',
+  LiveEvents = 'live_events',
   VendorDetail = 'vendor_detail',
   Favorites = 'favorites',
   Profile = 'profile',

@@ -2,17 +2,20 @@
 
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { PlanningProvider } from '@/contexts/PlanningContext';
 
 function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        // With SSR, set a staleTime > 0 to avoid refetching immediately on client
-        staleTime: 60 * 1000, // 1 minute
+        staleTime: 2 * 60 * 1000,     // 2 min — avoids redundant refetches
+        gcTime: 10 * 60 * 1000,       // 10 min — keep unused cache in memory
         retry: 1,
         refetchOnWindowFocus: false,
+        refetchOnReconnect: 'always',
+      },
+      mutations: {
+        retry: 0,
       },
     },
   });
@@ -38,7 +41,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <PlanningProvider>
         {children}
       </PlanningProvider>
-      <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
   );
 }

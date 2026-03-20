@@ -1,14 +1,11 @@
-
 import React, { useState, useEffect, useRef } from 'react';
-import { OnboardingData, CelebrationType, GuestRange, BudgetRange, EventPreferences, CELEBRATION_LABELS } from '../types';
+import { OnboardingData, CelebrationType, GuestRange, BudgetRange, CELEBRATION_LABELS } from '../types';
 import { CELEBRATION_TYPES, GUEST_RANGES, BUDGET_RANGES, TOP_CITIES } from '../constants';
 import {
-  MapPin, Calendar, Users, IndianRupee,
-  ArrowRight, ChevronLeft, Check, Zap,
-  ShieldCheck, Search, Navigation,
-  Sun, Moon, Palette, PartyPopper, Sparkles
+  MapPin, Calendar, IndianRupee,
+  ArrowRight, ChevronLeft, Sparkles, Loader2, Navigation, Info
 } from 'lucide-react';
-import { savePlanningProgress, completePlanningSession, getPlanningProgress } from '../services/sessionPersistence';
+import { savePlanningProgress, getPlanningProgress } from '../services/sessionPersistence';
 
 interface OnboardingFlowProps {
   onComplete: (data: OnboardingData) => void;
@@ -17,31 +14,32 @@ interface OnboardingFlowProps {
   initialGuests?: string;
 }
 
+const CELEBRATION_THEMES = [
+  { id: 'elegant', label: 'Elegant & Classic', icon: '✨' },
+  { id: 'grand', label: 'Royal & Grand', icon: '👑' },
+  { id: 'minimal', label: 'Modern Minimalist', icon: '🤍' },
+  { id: 'traditional', label: 'Rich & Traditional', icon: '🌺' }
+];
+
 const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, initialCelebrationType, initialCity, initialGuests }) => {
-  // Load any saved session
   const savedSession = getPlanningProgress();
 
-  // Calculate starting step based on pre-filled data or saved session
   const getStartingStep = () => {
-    // If there's a saved session, resume from there
-    if (savedSession && savedSession.currentStep > 1) {
-      return savedSession.currentStep;
-    }
-    if (initialCelebrationType && initialCity && initialGuests) return 4; // Skip to budget
-    if (initialCelebrationType && initialCity) return 3; // Skip to guests
-    if (initialCelebrationType) return 2; // Skip to city
+    if (savedSession && savedSession.currentStep > 1) return savedSession.currentStep;
+    if (initialCelebrationType && initialCity && initialGuests) return 4;
+    if (initialCelebrationType && initialCity) return 3;
+    if (initialCelebrationType) return 2;
     return 1;
   };
 
   const [step, setStep] = useState(getStartingStep());
+  const [direction, setDirection] = useState<'left' | 'right'>('left');
   const [isGenerating, setIsGenerating] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  // Initialize data from saved session or props
-  const [data, setData] = useState<OnboardingData>(() => {
-    // If there's a saved session, use its data
+  const [data, setData] = useState<OnboardingData & { theme?: string }>(() => {
     if (savedSession) {
       return {
         celebrationType: savedSession.celebrationType || initialCelebrationType || ('' as CelebrationType),
@@ -49,17 +47,18 @@ const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, initialCele
         eventDate: savedSession.eventDate || '',
         guestRange: savedSession.guestRange || (initialGuests as any) || '50-100',
         budgetRange: savedSession.budgetRange || '₹25K-50K',
-        preferences: {}
+        preferences: {},
+        theme: ''
       };
     }
-    // Otherwise use props
     return {
       celebrationType: initialCelebrationType || ('' as CelebrationType),
       city: initialCity || 'Mumbai',
       eventDate: '',
       guestRange: (initialGuests as any) || '50-100',
       budgetRange: '₹25K-50K',
-      preferences: {}
+      preferences: {},
+      theme: ''
     };
   });
 
@@ -75,11 +74,14 @@ const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, initialCele
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const totalSteps = 5; // Added Theme Step
+
   const loadingSteps = [
-    "Finding vendors in your city...",
-    "Matching your celebration style...",
-    "Calculating budget options...",
-    "Preparing personalized packages..."
+    "Analyzing your celebration style...",
+    "Applying your desired vibe...",
+    "Curating top-rated vendors in your city...",
+    "Structuring your perfect timeline...",
+    "Building your personalized dashboard..."
   ];
 
   useEffect(() => {
@@ -88,20 +90,17 @@ const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, initialCele
         setLoadingStep(prev => (prev < loadingSteps.length - 1 ? prev + 1 : prev));
       }, 700);
       const timeout = setTimeout(() => {
-        // Complete the session when onboarding finishes
-        completePlanningSession();
-        onComplete(data);
-      }, 3000);
+        onComplete(data as OnboardingData);
+      }, 3500);
       return () => { clearInterval(interval); clearTimeout(timeout); };
     }
   }, [isGenerating]);
 
-  // Auto-save progress whenever step or data changes
   useEffect(() => {
     if (step > 1 || data.celebrationType) {
       savePlanningProgress({
         currentStep: step,
-        totalSteps: 5,
+        totalSteps,
         celebrationType: data.celebrationType || undefined,
         city: data.city,
         eventDate: data.eventDate,
@@ -118,458 +117,392 @@ const OnboardingFlow: React.FC<OnboardingFlowProps> = ({ onComplete, initialCele
   const detectLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(() => {
-        setData({ ...data, city: 'Mumbai' });
+        setData({ ...data, city: 'Mumbai' }); // Mock
         setSearchQuery('Mumbai');
       });
     }
   };
 
-  const totalSteps = 5;
-
-  // Validation logic for each step
   const isStepValid = () => {
     switch (step) {
-      case 1:
-        return !!data.celebrationType; // Must select a celebration type
-      case 2:
-        return !!data.city && !!data.eventDate; // Must select city and date
-      case 3:
-        return !!data.guestRange; // Must select guest range
-      case 4:
-        return !!data.budgetRange; // Must select budget
-      case 5:
-        return true; // Preferences are optional
-      default:
-        return true;
+      case 1: return !!data.celebrationType;
+      case 2: return !!data.city && !!data.eventDate;
+      case 3: return !!data.guestRange;
+      case 4: return !!data.budgetRange;
+      case 5: return !!data.theme;
+      default: return true;
     }
   };
 
   const next = () => {
-    if (!isStepValid()) return; // Prevent navigation if invalid
-    if (step < totalSteps) setStep(step + 1);
-    else setIsGenerating(true);
-  };
-  const prev = () => step > 1 && setStep(step - 1);
-
-  // Step metadata for guided experience
-  const stepMeta = [
-    {
-      question: "What are you celebrating?",
-      helper: "Choose one. You can change this later.",
-      label: "Celebration"
-    },
-    {
-      question: "Where is your celebration?",
-      helper: "We'll find the best vendors near you.",
-      label: "Location"
-    },
-    {
-      question: "About how many people?",
-      helper: "This helps us size recommendations.",
-      label: "Guests"
-    },
-    {
-      question: "What feels comfortable?",
-      helper: "You'll see options across all ranges.",
-      label: "Budget"
-    },
-    {
-      question: "Anything we should know?",
-      helper: "Totally optional—skip if unsure.",
-      label: "Preferences"
+    if (!isStepValid()) return;
+    if (step < totalSteps) {
+      setDirection('left');
+      setStep(step + 1);
+    } else {
+      setIsGenerating(true);
     }
+  };
+  
+  const prev = () => {
+    if (step > 1) {
+      setDirection('right');
+      setStep(step - 1);
+    }
+  };
+
+  const stepMeta = [
+    { question: "What are we celebrating?", subtext: "Let's start by defining the occasion." },
+    { question: "Where & when is the magic happening?", subtext: "We'll find the best available vendors near you." },
+    { question: "How many people are joining?", subtext: "This helps us size venues and catering correctly." },
+    { question: "What's your comfortable budget?", subtext: "We'll show beautiful options across all ranges." },
+    { question: "What's your celebration vibe?", subtext: "This helps us personalize your vendor matches." } // New Step
   ];
 
   const currentStep = stepMeta[step - 1];
-  const timeIndicator = step === totalSteps
-    ? "Almost done · Final step"
-    : `Step ${step} of ${totalSteps} · ~30 seconds`;
 
-  // Loading State
+  // Dynamic Evolving Sentence
+  const renderDynamicSentence = () => {
+    if (step === 1 && !data.celebrationType) return <span className="text-stone-400">Let's craft your perfect celebration...</span>;
+    return (
+      <span className="text-stone-500 font-medium text-[13px] sm:text-sm md:text-base leading-relaxed max-w-[90%] mx-auto block">
+        Planning a <span className="text-pink-600 font-bold bg-pink-50/50 px-2 py-0.5 rounded-md inline-block whitespace-nowrap">{data.celebrationType ? CELEBRATION_LABELS[data.celebrationType] : 'celebration'}</span>
+        {(step > 1 || (data.city && data.eventDate)) && (
+          <>
+            {' '}in <span className="text-stone-900 font-bold border-b border-stone-200 inline-block whitespace-nowrap">{data.city || 'your city'}</span>
+            {' '}around <span className="text-stone-900 font-bold border-b border-stone-200 inline-block whitespace-nowrap">{data.eventDate ? new Date(data.eventDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'this date'}</span>
+          </>
+        )}
+        {(step > 2 || (data.guestRange && step > 2)) && (
+          <>
+            {' '}for <span className="text-stone-900 font-bold border-b border-stone-200 inline-block whitespace-nowrap">{data.guestRange} guests</span>
+          </>
+        )}
+        {(step > 3 || (data.budgetRange && step > 3)) && (
+          <>
+            {' '}with a <span className="text-stone-900 font-bold border-b border-stone-200 inline-block whitespace-nowrap">{data.budgetRange}</span> budget
+          </>
+        )}
+        {(step > 4 || (data.theme && step > 4)) && (
+          <>
+            {' '}matching a <span className="text-pink-600 font-bold bg-pink-50/50 px-2 py-0.5 rounded-md inline-block whitespace-nowrap capitalize">{data.theme}</span> vibe
+          </>
+        )}
+        .
+      </span>
+    );
+  };
+
+  const getBudgetImpact = (budget: string) => {
+    switch (budget) {
+      case '₹25K-50K': return 'Perfect for ~5 premium decorators & basics';
+      case '₹50K-1L': return 'Great for full venue styling & catering options';
+      case '₹1L-2L': return 'Ideal for grand setups & comprehensive services';
+      case '₹2L-5L': return 'Unlocks elite venues & luxury styling';
+      default: return 'Custom premium options available';
+    }
+  };
+
   if (isGenerating) {
     return (
-      <div className="min-h-[80vh] flex flex-col items-center justify-center p-6 bg-stone-50">
-        <div className="w-full max-w-md text-center space-y-10">
-          <div className="relative">
-            <div className="w-20 h-20 bg-pink-600 rounded-3xl mx-auto flex items-center justify-center animate-bounce shadow-xl">
-              <PartyPopper className="text-white" size={32} />
+      <div className="min-h-[calc(100vh-80px)] flex items-center justify-center p-6 bg-[#FAFAFA] overflow-hidden relative">
+        <div className="absolute inset-0 z-0">
+          <div className="absolute top-[20%] left-[20%] w-96 h-96 bg-pink-200/30 rounded-full blur-[100px] animate-pulse"></div>
+          <div className="absolute bottom-[20%] right-[20%] w-80 h-80 bg-amber-100/40 rounded-full blur-[100px] animate-pulse delay-1000"></div>
+          <div className="absolute top-[50%] left-[50%] -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-indigo-50/40 rounded-full blur-[120px] animate-pulse delay-500"></div>
+        </div>
+
+        <div className="relative z-10 w-full max-w-sm bg-white/90 backdrop-blur-2xl rounded-3xl p-8 md:p-10 text-center shadow-[0_8px_30px_rgb(0,0,0,0.06)] border border-white/60">
+          <div className="relative mb-6 w-20 h-20 md:w-24 md:h-24 mx-auto">
+            <div className="absolute inset-0 bg-pink-50 rounded-full animate-ping opacity-60"></div>
+            <div className="relative bg-gradient-to-tr from-pink-50 to-amber-50 rounded-full w-full h-full flex items-center justify-center shadow-inner border border-white">
+              <Sparkles className="text-pink-400 animate-pulse" size={32} strokeWidth={1.5} />
             </div>
+            <Loader2 className="absolute -inset-4 w-28 h-28 md:w-32 md:h-32 text-pink-200 animate-spin opacity-50" strokeWidth={1} />
           </div>
-          <div className="space-y-3">
-            <h2 className="text-2xl font-display font-bold text-stone-800">Finding Your Match</h2>
-            <p className="text-stone-500 text-sm">{CELEBRATION_LABELS[data.celebrationType]} in {data.city}</p>
-          </div>
-          <div className="space-y-3 text-left bg-white p-6 rounded-2xl border border-stone-100">
-            {loadingSteps.map((s, i) => (
-              <div key={i} className={`flex items-center gap-3 transition-all duration-500 ${i <= loadingStep ? 'opacity-100' : 'opacity-30'}`}>
-                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${i < loadingStep ? 'bg-emerald-500 text-white' : i === loadingStep ? 'bg-pink-100 text-pink-600' : 'bg-stone-100'}`}>
-                  {i < loadingStep ? <Check size={10} /> : <Zap size={10} />}
+
+          <h2 className="text-xl md:text-2xl font-bold text-stone-800 mb-2 font-serif italic tracking-normal">Your Plan is Ready</h2>
+          
+          <div className="h-14 md:h-16 flex flex-col items-center justify-center relative overflow-hidden">
+             {loadingSteps.map((s, i) => (
+                <div 
+                  key={i} 
+                  className={`absolute w-full px-2 text-center transition-all duration-700 transform ${i === loadingStep ? 'translate-y-0 opacity-100' : i < loadingStep ? '-translate-y-6 opacity-0' : 'translate-y-6 opacity-0'}`}
+                >
+                  <span className="text-stone-500 font-medium text-[13px] md:text-sm">{s}</span>
                 </div>
-                <span className="text-xs font-medium text-stone-600">{s}</span>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
       </div>
     );
   }
 
+  const percentage = Math.round(((step - 1) / totalSteps) * 100) || 5;
+
   return (
-    <div className="min-h-[85vh] flex items-center justify-center py-6 px-4 bg-stone-50">
-      <div className="w-full max-w-4xl bg-white rounded-3xl shadow-elevated border border-stone-100 overflow-hidden">
-        <div className="flex flex-col lg:flex-row min-h-[520px]">
+    <div className="min-h-[calc(100vh-80px)] flex flex-col items-center justify-center py-4 px-4 bg-[#F8F7F5] overflow-hidden relative font-sans">
+      <style>{`
+        @keyframes slideLeft {
+          from { opacity: 0; transform: translateX(40px); }
+          to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes slideRight {
+          from { opacity: 0; transform: translateX(-40px); }
+          to { opacity: 1; transform: translateX(0); }
+        }
+        .animate-slide-left { animation: slideLeft 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .animate-slide-right { animation: slideRight 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+      `}</style>
 
-          {/* Left Panel - Pink Gradient Sidebar */}
-          <div className="lg:w-[35%] bg-gradient-to-br from-pink-600 via-pink-500 to-pink-400 p-5 lg:p-7 text-white relative overflow-hidden">
-            {/* Decorative sparkles */}
-            <div className="absolute inset-0 overflow-hidden pointer-events-none">
-              <div className="absolute top-10 right-8 w-2 h-2 bg-white/30 rounded-full animate-pulse"></div>
-              <div className="absolute top-24 right-16 w-1.5 h-1.5 bg-white/20 rounded-full animate-pulse delay-300"></div>
-              <div className="absolute bottom-32 right-12 w-1 h-1 bg-white/25 rounded-full animate-pulse delay-500"></div>
-              <div className="absolute top-40 left-8 w-1.5 h-1.5 bg-white/20 rounded-full animate-pulse delay-700"></div>
+      {/* Celebration Mood Background Elements */}
+      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div className="absolute -top-[10%] -left-[10%] w-[50vw] h-[50vw] rounded-full bg-pink-100/30 blur-[100px] md:blur-[140px] mix-blend-multiply transition-colors duration-1000"></div>
+        <div className="absolute -bottom-[10%] -right-[10%] w-[50vw] h-[50vw] md:w-[40vw] md:h-[40vw] rounded-full bg-amber-100/30 blur-[80px] md:blur-[120px] mix-blend-multiply transition-colors duration-1000"></div>
+        <div className="absolute top-[30%] left-[60%] w-[40vw] h-[40vw] md:w-[30vw] md:h-[30vw] rounded-full bg-indigo-50/40 blur-[90px] md:blur-[120px] mix-blend-multiply transition-colors duration-1000"></div>
+      </div>
+
+      <div className="w-full max-w-4xl bg-white/90 backdrop-blur-3xl rounded-3xl md:rounded-[2rem] shadow-[0_8px_40px_rgb(0,0,0,0.04)] border border-white relative z-10 flex flex-col min-h-[500px]">
+        
+        {/* Header Progress */}
+        <div className="pt-6 md:pt-8 px-6 md:px-10 pb-4 text-center border-b border-stone-100/40">
+          <div className="flex justify-center items-center gap-2 md:gap-3 mb-4 md:mb-5">
+            <span className="text-[9px] md:text-[10px] font-bold tracking-widest uppercase text-stone-400 hidden sm:inline-block">Planning Progress</span>
+            <div className="w-24 md:w-32 h-1.5 bg-stone-100 rounded-full overflow-hidden">
+               <div className="h-full bg-pink-400 rounded-full transition-all duration-1000 ease-out" style={{ width: `${percentage}%` }}></div>
             </div>
-            <div className="relative z-10 h-full flex flex-col">
-              {/* Time Indicator */}
-              <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-3 py-1.5 w-fit mb-5">
-                <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse"></div>
-                <span className="text-[11px] font-medium text-white">{timeIndicator}</span>
-              </div>
+            <span className="text-[11px] md:text-xs font-bold text-pink-500">✨ {percentage}%</span>
+          </div>
+          <div className="min-h-[24px] flex items-center justify-center transition-all duration-500">
+            {renderDynamicSentence()}
+          </div>
+        </div>
 
-              {/* Supportive Headline */}
-              <div className="mb-6">
-                <p className="text-white/70 text-xs font-medium mb-2">Let's personalize your celebration</p>
-                <h2 className="text-xl lg:text-2xl font-display font-semibold leading-snug text-white">
-                  {currentStep.question}
-                </h2>
-              </div>
+        {/* Dynamic Form Content */}
+        <div className="px-5 sm:px-8 md:px-10 py-6 md:py-8 flex-grow flex flex-col justify-center overflow-x-hidden">
+          <div className="text-center mb-6 md:mb-8">
+            <h1 className="text-2xl md:text-3xl font-normal text-stone-800 tracking-tight mb-1.5 md:mb-2 font-serif pr-[2px]">{currentStep.question}</h1>
+            <p className="text-stone-400 text-[13px] md:text-sm">{currentStep.subtext}</p>
+          </div>
 
-              {/* Progress List */}
-              <div className="space-y-2.5 flex-grow">
-                {stepMeta.map((s, i) => {
-                  const isCompleted = i + 1 < step;
-                  const isActive = i + 1 === step;
-                  const isFuture = i + 1 > step;
-
+          <div key={step} className={`w-full ${direction === 'left' ? 'animate-slide-left' : 'animate-slide-right'}`}>
+            {/* Step 1: Occasion - True Borderless Soft Shadow Glow */}
+            {step === 1 && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+                {CELEBRATION_TYPES.map((c) => {
+                  const isSelected = data.celebrationType === c.type;
                   return (
-                    <div
-                      key={i}
-                      className={`flex items-center gap-3 py-1.5 px-2 rounded-lg transition-all ${isActive ? 'bg-white/20 shadow-lg' : ''
-                        }`}
-                    >
-                      <div className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${isCompleted ? 'bg-white text-pink-600' :
-                        isActive ? 'bg-white text-pink-600 shadow-lg' :
-                          'bg-white/30 text-white'
-                        }`}>
-                        {isCompleted ? <Check size={10} /> : i + 1}
+                     <button
+                        key={c.type}
+                        onClick={() => setData({ ...data, celebrationType: c.type })}
+                        className={`group p-4 md:p-6 rounded-2xl flex flex-col items-center justify-center text-center transition-all duration-500 transform ${isSelected
+                          ? 'bg-gradient-to-br from-pink-50/80 to-pink-50/20 shadow-[0_8px_30px_rgb(236,72,153,0.15)] scale-[1.03] border-transparent'
+                          : 'bg-white shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgb(0,0,0,0.06)] hover:-translate-y-0.5 border border-stone-50/50'
+                          }`}
+                      >
+                      <div className={`text-2xl md:text-4xl mb-2 md:mb-3 transition-transform duration-500 group-hover:scale-110 ${isSelected ? 'animate-bounce-slight scale-110' : ''}`}>
+                        {c.icon}
                       </div>
-                      <span className={`text-sm ${isCompleted ? 'text-white font-medium' :
-                        isActive ? 'text-white font-semibold' :
-                          'text-white/60'
-                        }`}>
-                        {s.label}
-                      </span>
-                    </div>
+                      <span className={`text-[13px] md:text-sm font-semibold tracking-tight ${isSelected ? 'text-pink-900' : 'text-stone-500 group-hover:text-stone-800'}`}>{c.label}</span>
+                    </button>
                   );
                 })}
               </div>
+            )}
 
-              {/* Trust Badge */}
-              <div className="pt-4 mt-auto border-t border-white/20 hidden lg:block">
-                <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold">
-                  <ShieldCheck size={14} />
-                  <span>500+ Verified Vendors</span>
-                </div>
-              </div>
-            </div>
-          </div>
+            {/* Step 2: Location & Date */}
+            {step === 2 && (
+              <div className="flex flex-col md:flex-row gap-5 md:gap-6 max-w-3xl mx-auto w-full">
+                {/* City */}
+                <div className="flex-1 space-y-2" ref={searchRef}>
+                  <label htmlFor="onboarding-city" className="text-[10px] md:text-[11px] font-bold uppercase tracking-widest text-stone-400 ml-1">City</label>
+                  <div className="relative">
+                    <div className={`flex items-center gap-2.5 md:gap-3 bg-white rounded-2xl px-4 py-3.5 md:px-5 md:py-4 transition-all shadow-[0_2px_10px_rgba(0,0,0,0.03)] border ${searchQuery ? 'border-transparent shadow-[0_8px_20px_rgb(236,72,153,0.12)]' : 'border-stone-50/50 hover:shadow-[0_8px_20px_rgb(0,0,0,0.06)]'}`}>
+                      <MapPin size={18} className={searchQuery ? 'text-pink-500' : 'text-stone-300'} />
+                      <input
+                        id="onboarding-city"
+                        name="city"
+                        type="text"
+                        placeholder="Where?"
+                        className="bg-transparent border-none outline-none text-stone-800 font-semibold text-sm md:text-base w-full placeholder:text-stone-300 placeholder:font-medium"
+                        value={searchQuery || data.city}
+                        onChange={(e) => { setSearchQuery(e.target.value); setShowSuggestions(true); }}
+                        onFocus={() => setShowSuggestions(true)}
+                      />
+                      <button onClick={detectLocation} className="text-stone-400 hover:text-pink-500 transition-colors p-1" title="Use my location">
+                        <Navigation size={16} />
+                      </button>
+                    </div>
 
-          {/* Right Panel - Form Content */}
-          <div className="flex-grow p-5 lg:p-7 bg-stone-25 overflow-y-auto">
-            <div className="h-full flex flex-col">
-
-              {/* Step Header */}
-              <div className="mb-5">
-                <p className="text-stone-400 text-sm">{currentStep.helper}</p>
-              </div>
-
-              <div className="flex-grow">
-
-                {/* Step 1: Celebration Type */}
-                {step === 1 && (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {CELEBRATION_TYPES.map((c, idx) => {
-                      const isSelected = data.celebrationType === c.type;
-                      const isPrimary = c.type === CelebrationType.Birthday || c.type === CelebrationType.Wedding;
-
-                      return (
-                        <button
-                          key={c.type}
-                          onClick={() => setData({ ...data, celebrationType: c.type })}
-                          className={`relative p-4 rounded-xl text-left transition-all flex flex-col gap-2 ${isSelected
-                            ? 'bg-pink-50 border-2 border-pink-500 shadow-sm'
-                            : 'bg-white border border-stone-100 hover:border-stone-200 hover:bg-stone-50'
-                            }`}
-                        >
-                          {/* Popular Badge */}
-                          {isPrimary && idx === 0 && (
-                            <span className="absolute -top-2 right-2 bg-amber-100 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                              Most common
-                            </span>
-                          )}
-
-                          <div className="flex items-center justify-between">
-                            <span className="text-xl">{c.icon}</span>
-                            {isSelected && (
-                              <div className="w-5 h-5 bg-pink-500 rounded-full flex items-center justify-center">
-                                <Check size={10} className="text-white" />
-                              </div>
-                            )}
-                          </div>
-                          <span className={`text-sm font-semibold ${isSelected ? 'text-pink-700' : 'text-stone-700'}`}>
-                            {c.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Step 2: Location & Date */}
-                {step === 2 && (
-                  <div className="space-y-5">
-                    <div className="space-y-3" ref={searchRef}>
-                      <div className="relative">
-                        <div className="flex items-center gap-3 bg-white border border-stone-200 rounded-xl px-4 py-3 focus-within:border-pink-500 focus-within:ring-2 focus-within:ring-pink-100 transition-all">
-                          <Search size={18} className="text-stone-400" />
-                          <input
-                            type="text"
-                            placeholder="Search city..."
-                            className="bg-transparent border-none outline-none text-stone-800 font-medium w-full placeholder:text-stone-400 text-sm"
-                            value={searchQuery || data.city}
-                            onChange={(e) => { setSearchQuery(e.target.value); setShowSuggestions(true); }}
-                            onFocus={() => setShowSuggestions(true)}
-                          />
-                          <button onClick={detectLocation} className="p-2 rounded-lg text-stone-400 hover:text-pink-600 hover:bg-pink-50 transition-all">
-                            <Navigation size={14} />
+                    {showSuggestions && searchQuery.length > 0 && (
+                      <div className="absolute top-full left-0 right-0 mt-2 bg-white/95 backdrop-blur-xl rounded-2xl border border-stone-100 shadow-[0_20px_40px_rgb(0,0,0,0.08)] overflow-hidden z-20 max-h-48 overflow-y-auto">
+                        {filteredCities.length > 0 ? filteredCities.map((city, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => { setData({ ...data, city: city.value }); setSearchQuery(city.value); setShowSuggestions(false); }}
+                            className="w-full px-4 md:px-5 py-3 md:py-3.5 text-left hover:bg-stone-50 flex items-center gap-3 transition-colors border-b border-stone-50 last:border-0"
+                          >
+                            <span className="text-[13px] md:text-sm font-semibold text-stone-700">{city.value}</span>
                           </button>
-                        </div>
-
-                        {showSuggestions && searchQuery.length > 0 && (
-                          <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-xl border border-stone-100 shadow-lg overflow-hidden z-20 max-h-48 overflow-y-auto">
-                            {filteredCities.length > 0 ? filteredCities.map((city, idx) => (
-                              <button
-                                key={idx}
-                                onClick={() => { setData({ ...data, city: city.value }); setSearchQuery(city.value); setShowSuggestions(false); }}
-                                className="w-full px-4 py-3 text-left hover:bg-stone-50 flex items-center gap-3"
-                              >
-                                <MapPin size={12} className="text-stone-400" />
-                                <span className="text-sm font-medium text-stone-700">{city.value}</span>
-                              </button>
-                            )) : (
-                              <div className="px-4 py-3 text-stone-400 text-sm">No cities found</div>
-                            )}
-                          </div>
+                        )) : (
+                          <div className="px-5 py-4 text-stone-400 text-[13px] md:text-xs font-medium">No cities found</div>
                         )}
                       </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        {['Mumbai', 'Delhi NCR', 'Bangalore', 'Hyderabad', 'Jaipur'].map(city => (
-                          <button
-                            key={city}
-                            onClick={() => { setData({ ...data, city }); setSearchQuery(city); }}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${data.city === city
-                              ? 'bg-pink-600 text-white'
-                              : 'bg-white text-stone-500 border border-stone-200 hover:border-stone-300'
-                              }`}
-                          >
-                            {city}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-xs font-medium text-stone-500">Event Date <span className="text-pink-500">*</span></label>
-                      <div className="relative">
-                        <Calendar size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-stone-400" />
-                        <input
-                          type="date"
-                          className={`w-full bg-white border rounded-xl pl-11 pr-4 py-3 text-sm outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100 transition-all ${!data.eventDate ? 'border-stone-200' : 'border-emerald-400'}`}
-                          value={data.eventDate}
-                          min={new Date().toISOString().split('T')[0]}
-                          onChange={(e) => setData({ ...data, eventDate: e.target.value })}
-                        />
-                      </div>
-                      {!data.eventDate && (
-                        <p className="text-xs text-pink-500 flex items-center gap-1">
-                          <span>Please select a date to continue</span>
-                        </p>
-                      )}
-                    </div>
+                    )}
                   </div>
-                )}
-
-                {/* Step 3: Guest Count */}
-                {step === 3 && (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {GUEST_RANGES.map((g, idx) => {
-                      const isSelected = data.guestRange === g.value;
-                      const isPopular = g.value === '50-100';
-
-                      return (
-                        <button
-                          key={g.value}
-                          onClick={() => setData({ ...data, guestRange: g.value })}
-                          className={`relative p-4 rounded-xl text-center transition-all ${isSelected
-                            ? 'bg-pink-50 border-2 border-pink-500 shadow-sm'
-                            : 'bg-white border border-stone-100 hover:border-stone-200 hover:bg-stone-50'
-                            }`}
-                        >
-                          {isPopular && (
-                            <span className="absolute -top-2 left-1/2 -translate-x-1/2 bg-amber-100 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap">
-                              Most popular
-                            </span>
-                          )}
-
-                          <span className="text-2xl mb-1 block">{g.icon}</span>
-                          <div className={`text-lg font-bold ${isSelected ? 'text-pink-600' : 'text-stone-800'}`}>
-                            {g.value}
-                          </div>
-                          <div className="text-xs text-stone-400">guests</div>
-
-                          {isSelected && (
-                            <div className="absolute top-2 right-2 w-5 h-5 bg-pink-500 rounded-full flex items-center justify-center">
-                              <Check size={10} className="text-white" />
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
+                  
+                  {/* Quick Pills */}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {['Mumbai', 'Delhi NCR', 'Bangalore'].map(city => (
+                      <button
+                        key={city}
+                        onClick={() => { setData({ ...data, city }); setSearchQuery(city); }}
+                        className={`px-3 py-1.5 rounded-full text-[11px] md:text-xs font-medium transition-all ${data.city === city
+                          ? 'bg-pink-50 text-pink-700 shadow-[0_2px_8px_rgba(236,72,153,0.1)]'
+                          : 'bg-white text-stone-500 shadow-[0_1px_4px_rgba(0,0,0,0.04)] hover:shadow-[0_2px_8px_rgba(0,0,0,0.06)]'
+                          }`}
+                      >
+                        {city}
+                      </button>
+                    ))}
                   </div>
-                )}
-
-                {/* Step 4: Budget */}
-                {step === 4 && (
-                  <div className="space-y-2.5">
-                    {BUDGET_RANGES.map((b, idx) => {
-                      const isSelected = data.budgetRange === b.value;
-                      const isPopular = b.value === '₹50K-1L' || b.value === '₹1L-2L';
-
-                      return (
-                        <button
-                          key={b.value}
-                          onClick={() => setData({ ...data, budgetRange: b.value as BudgetRange })}
-                          className={`relative w-full p-3.5 text-left rounded-xl transition-all flex items-center justify-between ${isSelected
-                            ? 'bg-pink-50 border-2 border-pink-500 shadow-sm'
-                            : 'bg-white border border-stone-100 hover:border-stone-200 hover:bg-stone-50'
-                            }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className={`p-2 rounded-lg ${isSelected ? 'bg-pink-100 text-pink-600' : 'bg-stone-100 text-stone-400'}`}>
-                              <IndianRupee size={16} />
-                            </div>
-                            <div>
-                              <span className={`font-semibold text-sm ${isSelected ? 'text-pink-700' : 'text-stone-700'}`}>
-                                {b.label}
-                              </span>
-                              {isPopular && idx === 2 && (
-                                <span className="ml-2 bg-amber-100 text-amber-700 text-[10px] font-semibold px-2 py-0.5 rounded-full">
-                                  Most couples
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          {isSelected && (
-                            <div className="w-5 h-5 bg-pink-500 rounded-full flex items-center justify-center">
-                              <Check size={10} className="text-white" />
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Step 5: Preferences */}
-                {step === 5 && (
-                  <div className="space-y-5">
-                    <div className="space-y-2">
-                      <label className="text-xs font-medium text-stone-500">Venue Type</label>
-                      <div className="grid grid-cols-3 gap-2.5">
-                        {[
-                          { value: 'indoor', label: 'Indoor', icon: <Moon size={16} /> },
-                          { value: 'outdoor', label: 'Outdoor', icon: <Sun size={16} /> },
-                          { value: 'both', label: 'Both', icon: <Palette size={16} /> }
-                        ].map(v => {
-                          const isSelected = data.preferences?.venue === v.value;
-
-                          return (
-                            <button
-                              key={v.value}
-                              onClick={() => setData({ ...data, preferences: { ...data.preferences, venue: v.value as any } })}
-                              className={`relative p-3.5 rounded-xl flex flex-col items-center gap-2 transition-all ${isSelected
-                                ? 'bg-pink-50 border-2 border-pink-500'
-                                : 'bg-white border border-stone-100 hover:border-stone-200 hover:bg-stone-50'
-                                }`}
-                            >
-                              <span className={isSelected ? 'text-pink-600' : 'text-stone-400'}>{v.icon}</span>
-                              <span className={`text-xs font-medium ${isSelected ? 'text-pink-700' : 'text-stone-600'}`}>
-                                {v.label}
-                              </span>
-                              {isSelected && (
-                                <div className="absolute top-1.5 right-1.5 w-4 h-4 bg-pink-500 rounded-full flex items-center justify-center">
-                                  <Check size={8} className="text-white" />
-                                </div>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-xs font-medium text-stone-500">Special Notes</label>
-                      <textarea
-                        className="w-full bg-white border border-stone-200 rounded-xl px-4 py-3 text-sm text-stone-800 placeholder:text-stone-400 outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100 transition-all resize-none h-20"
-                        placeholder="E.g. Tropical theme, surprise party..."
-                        value={data.preferences?.notes || ''}
-                        onChange={(e) => setData({ ...data, preferences: { ...data.preferences, notes: e.target.value } })}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Navigation */}
-              <div className="mt-6 space-y-3">
-                <div className="flex items-center justify-between">
-                  <button
-                    onClick={prev}
-                    className={`flex items-center gap-2 text-sm font-medium text-stone-400 hover:text-stone-600 transition-all ${step === 1 ? 'opacity-0 pointer-events-none' : ''}`}
-                  >
-                    <ChevronLeft size={16} /> Back
-                  </button>
-                  <button
-                    onClick={next}
-                    disabled={!isStepValid()}
-                    className={`flex items-center gap-2 px-7 py-3 rounded-xl font-semibold text-sm transition-all duration-300 shadow-lg ${isStepValid()
-                      ? 'bg-pink-600 text-white hover:bg-pink-700 cursor-pointer'
-                      : 'bg-pink-100 text-pink-300 cursor-not-allowed'
-                      }`}
-                  >
-                    {step === totalSteps ? 'See My Options' : 'Continue'}
-                    <ArrowRight size={16} />
-                  </button>
                 </div>
 
-                {/* Reassurance Line */}
-                <p className="text-center text-stone-400 text-xs">
-                  You can change this later
-                </p>
+                {/* Date */}
+                <div className="flex-1 space-y-2">
+                  <label htmlFor="onboarding-date" className="text-[10px] md:text-[11px] font-bold uppercase tracking-widest text-stone-400 ml-1">Event Date</label>
+                  <div className="relative">
+                    <Calendar size={18} className={`absolute left-4 md:left-5 top-1/2 -translate-y-1/2 ${data.eventDate ? 'text-pink-500' : 'text-stone-300'}`} />
+                    <input
+                      id="onboarding-date"
+                      name="eventDate"
+                      type="date"
+                      className={`w-full bg-white rounded-2xl pl-10 md:pl-12 pr-4 md:pr-5 py-3.5 md:py-4 outline-none transition-all font-semibold text-stone-800 text-sm md:text-base shadow-[0_2px_10px_rgba(0,0,0,0.03)] border ${data.eventDate ? 'border-transparent shadow-[0_8px_20px_rgb(236,72,153,0.12)]' : 'border-stone-50/50 hover:shadow-[0_8px_20px_rgb(0,0,0,0.06)]'}`}
+                      value={data.eventDate}
+                      min={new Date().toISOString().split('T')[0]}
+                      onChange={(e) => setData({ ...data, eventDate: e.target.value })}
+                    />
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* Step 3: Guests */}
+            {step === 3 && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 max-w-3xl mx-auto">
+                {GUEST_RANGES.map((g) => {
+                  const isSelected = data.guestRange === g.value;
+                  return (
+                    <button
+                      key={g.value}
+                      onClick={() => setData({ ...data, guestRange: g.value })}
+                      className={`group p-4 md:p-6 rounded-2xl text-center transition-all duration-500 transform ${isSelected
+                          ? 'bg-gradient-to-br from-pink-50/80 to-pink-50/20 shadow-[0_8px_30px_rgb(236,72,153,0.15)] scale-[1.03] border-transparent'
+                          : 'bg-white shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgb(0,0,0,0.06)] hover:-translate-y-0.5 border border-stone-50/50'
+                        }`}
+                    >
+                      <span className="text-2xl md:text-4xl mb-2 md:mb-3 block transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-3">{g.icon}</span>
+                      <div className={`text-base md:text-lg font-bold tracking-tight ${isSelected ? 'text-pink-900' : 'text-stone-600'}`}>
+                        {g.value}
+                      </div>
+                      <div className="text-[9px] md:text-[10px] font-semibold text-stone-400 uppercase tracking-widest mt-0.5 md:mt-1">Guests</div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Step 4: Budget */}
+            {step === 4 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 max-w-4xl mx-auto w-full">
+                {BUDGET_RANGES.map((b) => {
+                  const isSelected = data.budgetRange === b.value;
+                  return (
+                    <button
+                      key={b.value}
+                      onClick={() => setData({ ...data, budgetRange: b.value as BudgetRange })}
+                      className={`p-4 md:p-5 rounded-2xl transition-all duration-500 flex items-center justify-between group transform ${isSelected
+                          ? 'bg-gradient-to-br from-pink-50/80 to-pink-50/20 shadow-[0_8px_30px_rgb(236,72,153,0.15)] scale-[1.02] border-transparent'
+                          : 'bg-white shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgb(0,0,0,0.06)] hover:-translate-y-0.5 border border-stone-50/50'
+                        }`}
+                    >
+                      <div className="flex items-center gap-3 md:gap-3.5">
+                        <div className={`w-8 h-8 md:w-10 md:h-10 rounded-xl flex items-center justify-center transition-transform duration-500 ${isSelected ? 'bg-white shadow-[0_2px_10px_rgb(236,72,153,0.2)] text-pink-500' : 'bg-stone-50 text-stone-400 group-hover:bg-stone-100 group-hover:text-stone-500'}`}>
+                          <IndianRupee size={18} strokeWidth={isSelected ? 2.5 : 2} className="md:w-5 md:h-5" />
+                        </div>
+                        <div className={`font-semibold text-base md:text-lg tracking-tight transition-colors ${isSelected ? 'text-pink-900' : 'text-stone-600 group-hover:text-stone-800'}`}>
+                          {b.label}
+                        </div>
+                      </div>
+                      <div className={`w-2 h-2 rounded-full transition-colors ${isSelected ? 'bg-pink-500 shadow-[0_0_8px_rgb(236,72,153,0.5)]' : 'bg-stone-200'}`}>
+                      </div>
+                    </button>
+                  );
+                })}
+                
+                {data.budgetRange && (
+                   <div className="col-span-1 sm:col-span-2 md:col-span-3 mt-2 md:mt-4 text-center animate-fade-in-up">
+                      <div className="inline-flex items-center gap-1.5 md:gap-2 px-3 md:px-4 py-1.5 md:py-2 bg-pink-50/80 text-pink-700 text-[11px] md:text-xs font-bold rounded-full shadow-sm mx-auto md:mx-0">
+                         <Info size={12} className="md:w-[14px] md:h-[14px]" />
+                         {getBudgetImpact(data.budgetRange)}
+                      </div>
+                   </div>
+                )}
+              </div>
+            )}
+
+            {/* Step 5: Themes/Vibe - New Step */}
+            {step === 5 && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 max-w-4xl mx-auto w-full">
+                {CELEBRATION_THEMES.map((theme) => {
+                  const isSelected = data.theme === theme.id;
+                  return (
+                    <button
+                      key={theme.id}
+                      onClick={() => setData({ ...data, theme: theme.id })}
+                      className={`group p-4 md:p-6 rounded-2xl flex flex-col items-center justify-center text-center transition-all duration-500 transform ${isSelected
+                          ? 'bg-gradient-to-br from-pink-50/80 to-pink-50/20 shadow-[0_8px_30px_rgb(236,72,153,0.15)] scale-[1.03] border-transparent'
+                          : 'bg-white shadow-[0_2px_10px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_20px_rgb(0,0,0,0.06)] hover:-translate-y-0.5 border border-stone-50/50'
+                        }`}
+                    >
+                      <div className={`text-2xl md:text-4xl mb-2 md:mb-3 transition-transform duration-500 group-hover:scale-110 ${isSelected ? 'animate-bounce-slight scale-110' : ''}`}>
+                        {theme.icon}
+                      </div>
+                      <span className={`text-[13px] md:text-sm font-semibold tracking-tight ${isSelected ? 'text-pink-900' : 'text-stone-500 group-hover:text-stone-800'}`}>{theme.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
+
+        {/* Footer Navigation */}
+        <div className="px-6 md:px-10 pb-6 md:pb-8 flex flex-col-reverse sm:flex-row items-center justify-between gap-4 sm:gap-0 mt-auto md:mt-0">
+          <div className="w-full sm:w-auto flex justify-center sm:justify-start">
+            {step > 1 && (
+              <button
+                onClick={prev}
+                className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-[13px] md:text-sm text-stone-400 hover:text-stone-800 transition-all hover:-translate-x-0.5 w-full sm:w-auto"
+              >
+                <ChevronLeft size={16} /> Back
+              </button>
+            )}
+          </div>
+          
+          <button
+            onClick={next}
+            disabled={!isStepValid()}
+            className={`flex items-center justify-center w-full sm:w-auto gap-2 md:gap-2.5 px-6 md:px-8 py-3.5 rounded-xl font-bold text-[13px] md:text-sm transition-all duration-300 shadow-[0_4px_14px_0_rgba(0,0,0,0.06)] ${isStepValid()
+              ? 'bg-stone-900 text-white hover:bg-pink-600 hover:shadow-[0_8px_30px_rgb(236,72,153,0.3)] hover:-translate-y-0.5'
+              : 'bg-stone-100/50 text-stone-300 cursor-not-allowed border border-stone-200/50 shadow-none'
+              }`}
+          >
+            {step === totalSteps ? 'See Your Selected Plan' : 'Continue'}
+            {step === totalSteps ? <Sparkles size={16} className="md:w-[18px] md:h-[18px]" /> : <ArrowRight size={16} className="md:w-[18px] md:h-[18px]" />}
+          </button>
+        </div>
+
       </div>
     </div>
   );

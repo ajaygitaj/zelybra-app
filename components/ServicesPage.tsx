@@ -70,7 +70,10 @@ const SERVICE_DETAILS = [
     }
 ];
 
-const ServicesPage: React.FC<ServicesPageProps> = ({ onCategorySelect, onContactUs, onStartPlanning }) => {
+import { ServicesIntentProvider } from '../contexts/ServicesIntentContext';
+import { VisionBoardHero } from './services/VisionBoardHero';
+
+const ServicesPageContent: React.FC<ServicesPageProps> = ({ onCategorySelect, onContactUs, onStartPlanning }) => {
     const [selectedService, setSelectedService] = useState<string | null>(null);
 
     const scrollToServices = () => {
@@ -79,68 +82,8 @@ const ServicesPage: React.FC<ServicesPageProps> = ({ onCategorySelect, onContact
 
     return (
         <div className="min-h-screen bg-stone-25">
-            {/* Hero - Consistent with Home/Inspiration */}
-            <div className="relative text-white py-12 md:py-20 px-4 sm:px-6 lg:px-8 overflow-hidden min-h-0 md:min-h-[60vh] flex flex-col justify-center">
-                {/* Dark Gradient Background - Same as Home */}
-                <div className="absolute inset-0 bg-gradient-to-br from-stone-950 via-purple-950 to-pink-950" />
-
-                {/* Animated Glow Effects */}
-                <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-pink-600/20 rounded-full blur-[120px] animate-pulse" />
-                <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-purple-600/20 rounded-full blur-[100px] animate-pulse" style={{ animationDelay: '1s' }} />
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-fuchsia-600/10 rounded-full blur-[150px]" />
-
-                {/* Subtle Grid Pattern */}
-                <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '40px 40px' }} />
-
-                <div className="max-w-7xl mx-auto relative z-10 w-full">
-                    <span className="inline-block px-3 py-1 bg-pink-600 rounded-lg text-xs font-medium mb-4">
-                        Verified Vendors Only
-                    </span>
-                    <h1 className="text-3xl md:text-5xl font-display font-bold mb-4 max-w-2xl text-white">
-                        Everything You Need for
-                        <span className="block bg-gradient-to-r from-pink-400 via-fuchsia-400 to-purple-400 bg-clip-text text-transparent">
-                            Your Celebration
-                        </span>
-                    </h1>
-                    <p className="text-white/60 text-lg max-w-xl mb-8">
-                        Vetted vendors, transparent pricing, and ready to book — all in one place.
-                    </p>
-
-                    {/* Primary CTAs */}
-                    <div className="flex flex-col sm:flex-row gap-3 mb-10">
-                        <button
-                            onClick={onStartPlanning}
-                            className="flex items-center justify-center gap-2 bg-gradient-to-r from-pink-600 to-fuchsia-600 hover:from-pink-500 hover:to-fuchsia-500 text-white px-7 py-4 rounded-xl font-bold text-base transition-all shadow-lg shadow-pink-600/30 hover:shadow-xl hover:shadow-pink-600/40 hover:-translate-y-0.5"
-                        >
-                            <Sparkles size={18} /> Find Services for My Celebration
-                        </button>
-                        <button
-                            onClick={scrollToServices}
-                            className="flex items-center justify-center gap-2 bg-white/10 border border-white/20 text-white px-6 py-4 rounded-xl font-medium text-base hover:bg-white/20 transition-all"
-                        >
-                            Browse All Services <ChevronDown size={18} />
-                        </button>
-                    </div>
-
-                    {/* Stats */}
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        {[
-                            { label: 'Verified Vendors', value: '1,500+', icon: <Shield size={14} /> },
-                            { label: 'Happy Celebrations', value: '25,000+', icon: <Sparkles size={14} /> },
-                            { label: 'Cities Covered', value: '50+', icon: <MapPin size={14} /> },
-                            { label: 'Avg Response', value: '< 2 hrs', icon: <Zap size={14} /> }
-                        ].map((stat, idx) => (
-                            <div key={idx} className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl px-4 py-3 flex items-center gap-3">
-                                <div className="text-pink-400">{stat.icon}</div>
-                                <div>
-                                    <div className="text-base font-bold text-white">{stat.value}</div>
-                                    <div className="text-[10px] font-medium text-white/40">{stat.label}</div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
+            {/* The New Immersive Vision Board Hero */}
+            <VisionBoardHero />
 
             {/* Services Grid - Intent-Driven */}
             <div id="services-grid" className="max-w-7xl mx-auto px-4 md:px-8 py-12">
@@ -296,6 +239,14 @@ const ServicesPage: React.FC<ServicesPageProps> = ({ onCategorySelect, onContact
                 </div>
             </div>
         </div>
+    );
+};
+
+const ServicesPage: React.FC<ServicesPageProps> = (props) => {
+    return (
+        <ServicesIntentProvider>
+            <ServicesPageContent {...props} />
+        </ServicesIntentProvider>
     );
 };
 

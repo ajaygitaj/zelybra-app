@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { useAdminUsers, useUpdateUserRole } from '@/zelybra-admin/modules/users/users.hooks';
 
 interface AdminUser {
   id: string;
@@ -109,72 +110,34 @@ function RoleDropdown({ user, onRoleChange }: { user: AdminUser; onRoleChange: (
 }
 
 export default function UsersPage() {
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [pagination, setPagination] = useState<Pagination | null>(null);
-  const [loading, setLoading] = useState(true);
   const [activeRole, setActiveRole] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-
   const [confirmModal, setConfirmModal] = useState<{
-    userId: string;
-    userName: string;
-    currentRole: string;
-    newRole: string;
+    userId: string; userName: string; currentRole: string; newRole: string;
   } | null>(null);
-  const [roleChanging, setRoleChanging] = useState(false);
 
-  const fetchUsers = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ page: String(page), limit: '20' });
-      if (activeRole) params.set('role', activeRole);
-      if (search) params.set('search', search);
-      const res = await fetch(`/api/admin/users?${params}`);
-      if (!res.ok) throw new Error('Failed to fetch users');
-      const data = await res.json();
-      setUsers(data.users);
-      setPagination(data.pagination);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Unknown error');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeRole, search, page]);
-
-  useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
+  const { data: listData, isLoading: loading, isError } = useAdminUsers({ role: activeRole, search, page });
+  const users: AdminUser[] = listData?.users ?? [];
+  const pagination: Pagination | null = listData?.pagination ?? null;
+  const error = isError ? 'Failed to fetch users' : null;
+  const updateRole = useUpdateUserRole();
+  const roleChanging = updateRole.isPending;
 
   const handleRoleChange = (user: AdminUser, newRole: string) => {
     if (newRole === user.role) return;
-    setConfirmModal({
-      userId: user.id,
-      userName: user.fullName,
-      currentRole: user.role,
-      newRole,
-    });
+    setConfirmModal({ userId: user.id, userName: user.fullName, currentRole: user.role, newRole });
   };
 
-  const confirmRoleChange = async () => {
+  const confirmRoleChange = () => {
     if (!confirmModal) return;
-    setRoleChanging(true);
-    try {
-      const res = await fetch('/api/admin/users', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: confirmModal.userId, role: confirmModal.newRole }),
-      });
-      if (!res.ok) throw new Error('Failed to update role');
-      setConfirmModal(null);
-      await fetchUsers();
-    } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Error updating role');
-    } finally {
-      setRoleChanging(false);
-    }
+    updateRole.mutate(
+      { userId: confirmModal.userId, role: confirmModal.newRole },
+      {
+        onSuccess: () => setConfirmModal(null),
+        onError: () => setConfirmModal(null),
+      },
+    );
   };
 
   return (
@@ -230,9 +193,29 @@ export default function UsersPage() {
             <p className="text-red-600 font-semibold">{error}</p>
           </div>
         ) : loading ? (
-          <div className="p-12 text-center">
-            <div className="inline-block w-7 h-7 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-3" />
-            <p className="text-slate-400 text-sm">Loading users...</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-100">
+                  {['User', 'Phone', 'City', 'Role', 'Joined', 'Bookings', 'Change Role'].map(h => (
+                    <th key={h} className="px-6 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={i} className="border-b border-slate-50">
+                    <td className="px-6 py-4"><div className="flex items-center gap-3"><div className="w-9 h-9 rounded-full bg-slate-100 animate-pulse flex-shrink-0" /><div className="space-y-1.5"><div className="h-3.5 w-24 bg-slate-100 rounded animate-pulse" /><div className="h-3 w-32 bg-slate-100 rounded animate-pulse" /></div></div></td>
+                    <td className="px-6 py-4"><div className="h-3 w-20 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-3 w-16 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-6 w-14 bg-slate-100 rounded-full animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-3 w-16 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4 text-center"><div className="w-8 h-8 bg-slate-100 rounded-full animate-pulse mx-auto" /></td>
+                    <td className="px-6 py-4"><div className="h-7 w-20 bg-slate-100 rounded-full animate-pulse" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : users.length === 0 ? (
           <div className="p-12 text-center">

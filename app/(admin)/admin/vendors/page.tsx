@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAdminVendors, useAdminVendorAction } from '@/zelybra-admin/modules/vendor-management/vendors.hooks';
 
 interface Vendor {
   id: string;
@@ -65,80 +67,65 @@ function getVendorColor(name: string) {
 }
 
 export default function VendorsPage() {
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [pagination, setPagination] = useState<Pagination | null>(null);
-  const [loading, setLoading] = useState(true);
+  const router = useRouter();
   const [activeStatus, setActiveStatus] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+  const [approveModal, setApproveModal] = useState<{ vendorId: string; vendorName: string } | null>(null);
   const [rejectModal, setRejectModal] = useState<{ open: boolean; vendorId: string; vendorName: string } | null>(null);
   const [rejectReason, setRejectReason] = useState('');
-  const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchVendors = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ page: String(page), limit: '20' });
-      if (activeStatus) params.set('status', activeStatus);
-      if (search) params.set('search', search);
-      const res = await fetch(`/api/admin/vendors?${params}`);
-      if (!res.ok) throw new Error('Failed to fetch vendors');
-      const data = await res.json();
-      setVendors(data.vendors);
-      setPagination(data.pagination);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Unknown error');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeStatus, search, page]);
+  const { data: listData, isLoading: loading, isError } = useAdminVendors({ status: activeStatus, search, page });
+  const vendors: Vendor[] = listData?.vendors ?? [];
+  const pagination: Pagination | null = listData?.pagination ?? null;
+  const error = isError ? 'Failed to fetch vendors' : null;
+  const vendorAction = useAdminVendorAction();
+  const actionLoading = vendorAction.isPending;
 
-  useEffect(() => {
-    fetchVendors();
-  }, [fetchVendors]);
+  function showToast(type: 'success' | 'error', msg: string) {
+    setToast({ type, msg });
+    setTimeout(() => setToast(null), 3500);
+  }
 
-  const handleApprove = async (id: string) => {
-    setActionLoading(true);
-    try {
-      const res = await fetch(`/api/admin/vendors/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ verificationStatus: 'approved' }),
-      });
-      if (!res.ok) throw new Error('Failed to approve vendor');
-      await fetchVendors();
-    } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Error approving vendor');
-    } finally {
-      setActionLoading(false);
-    }
+  const handleApprove = (id: string) => {
+    vendorAction.mutate(
+      { id, verificationStatus: 'approved' },
+      {
+        onSuccess: () => { setApproveModal(null); showToast('success', 'Vendor approved successfully'); },
+        onError: () => showToast('error', 'Error approving vendor'),
+      },
+    );
   };
 
-  const handleRejectSubmit = async () => {
+  const handleRejectSubmit = () => {
     if (!rejectModal) return;
-    setActionLoading(true);
-    try {
-      const res = await fetch(`/api/admin/vendors/${rejectModal.vendorId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ verificationStatus: 'rejected', rejectionReason: rejectReason }),
-      });
-      if (!res.ok) throw new Error('Failed to reject vendor');
-      setRejectModal(null);
-      setRejectReason('');
-      await fetchVendors();
-    } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Error rejecting vendor');
-    } finally {
-      setActionLoading(false);
-    }
+    vendorAction.mutate(
+      { id: rejectModal.vendorId, verificationStatus: 'rejected', rejectionReason: rejectReason },
+      {
+        onSuccess: () => { setRejectModal(null); setRejectReason(''); showToast('success', 'Vendor rejected'); },
+        onError: () => showToast('error', 'Error rejecting vendor'),
+      },
+    );
   };
 
   return (
     <div className="space-y-6">
+      {/* Toast */}
+      {toast && (
+        <div className={`fixed top-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-medium border ${
+          toast.type === 'success'
+            ? 'bg-green-50 border-green-200 text-green-800'
+            : 'bg-red-50 border-red-200 text-red-800'
+        }`}>
+          {toast.type === 'success'
+            ? <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+            : <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+          }
+          {toast.msg}
+        </div>
+      )}
+
       {/* Page Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -200,9 +187,43 @@ export default function VendorsPage() {
             <p className="text-red-600 font-semibold">{error}</p>
           </div>
         ) : loading ? (
-          <div className="p-12 text-center">
-            <div className="inline-block w-7 h-7 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-3" />
-            <p className="text-slate-400 text-sm">Loading vendors...</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-100">
+                  {['Vendor', 'Category', 'City', 'Trust Tier', 'Status', 'Joined', 'Actions'].map((h) => (
+                    <th key={h} className="px-6 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <tr key={i} className="border-b border-slate-50">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-slate-100 animate-pulse" />
+                        <div className="space-y-1.5">
+                          <div className="h-3.5 w-28 bg-slate-100 rounded animate-pulse" />
+                          <div className="h-2.5 w-20 bg-slate-100 rounded animate-pulse" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4"><div className="h-3 w-20 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-3 w-16 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-6 w-16 bg-slate-100 rounded-full animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-6 w-20 bg-slate-100 rounded-full animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-3 w-14 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4">
+                      <div className="flex gap-1.5">
+                        <div className="w-8 h-8 bg-slate-100 rounded-lg animate-pulse" />
+                        <div className="w-8 h-8 bg-slate-100 rounded-lg animate-pulse" />
+                        <div className="w-8 h-8 bg-slate-100 rounded-lg animate-pulse" />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : vendors.length === 0 ? (
           <div className="p-12 text-center">
@@ -269,22 +290,20 @@ export default function VendorsPage() {
                         {new Date(vendor.createdAt).toLocaleDateString('en-IN')}
                       </td>
                       <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <a
-                            href={`/vendors/${vendor.slug}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="View listing"
-                            className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center transition-colors"
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => router.push(`/admin/vendors/${vendor.id}`)}
+                            title="View details"
+                            className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 flex items-center justify-center transition-colors group"
                           >
-                            <svg className="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg className="w-4 h-4 text-slate-500 group-hover:text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                             </svg>
-                          </a>
+                          </button>
                           {vendor.verificationStatus !== 'approved' && (
                             <button
-                              onClick={() => handleApprove(vendor.id)}
+                              onClick={() => setApproveModal({ vendorId: vendor.id, vendorName: vendor.businessName })}
                               disabled={actionLoading}
                               title="Approve vendor"
                               className="w-8 h-8 rounded-lg bg-green-100 hover:bg-green-200 flex items-center justify-center transition-colors disabled:opacity-50"
@@ -351,6 +370,39 @@ export default function VendorsPage() {
           </div>
         )}
       </div>
+
+      {/* Approve Confirmation Modal */}
+      {approveModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setApproveModal(null)} />
+          <div className="relative bg-white rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-5">
+            <div className="w-10 h-10 rounded-xl bg-green-100 flex items-center justify-center mx-auto">
+              <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            </div>
+            <div className="text-center">
+              <h3 className="text-lg font-bold text-slate-900">Approve Vendor?</h3>
+              <p className="text-sm text-slate-500 mt-1">
+                <span className="font-semibold text-slate-700">{approveModal.vendorName}</span> will be approved and upgraded to <span className="font-semibold text-indigo-600">Verified</span>.
+              </p>
+            </div>
+            <div className="flex gap-3">
+              <button onClick={() => setApproveModal(null)} className="flex-1 px-4 py-2.5 text-sm font-medium border border-slate-200 rounded-xl hover:bg-slate-50 transition text-slate-700">Cancel</button>
+              <button
+                onClick={() => handleApprove(approveModal.vendorId)}
+                disabled={actionLoading}
+                className="flex-1 px-4 py-2.5 text-sm font-semibold bg-green-600 text-white rounded-xl hover:bg-green-700 disabled:opacity-50 transition"
+              >
+                {actionLoading ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    Approving...
+                  </span>
+                ) : 'Confirm Approve'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Reject Modal */}
       {rejectModal?.open && (

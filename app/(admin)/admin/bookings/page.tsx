@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
+import { useAdminBookings, useAdminBookingDetail, useUpdateAdminBooking } from '@/zelybra-admin/modules/bookings/bookings.hooks';
 
 interface BookingUser {
   id: string;
@@ -106,94 +107,78 @@ function formatCurrency(amount: number) {
 }
 
 export default function BookingsPage() {
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [pagination, setPagination] = useState<Pagination | null>(null);
-  const [loading, setLoading] = useState(true);
   const [activeStatus, setActiveStatus] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [error, setError] = useState<string | null>(null);
-
-  const [detailBooking, setDetailBooking] = useState<BookingDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [newStatus, setNewStatus] = useState('');
   const [adminNote, setAdminNote] = useState('');
-  const [updating, setUpdating] = useState(false);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
-  const fetchBookings = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ page: String(page), limit: '20' });
-      if (activeStatus) params.set('status', activeStatus);
-      if (search) params.set('search', search);
-      const res = await fetch(`/api/admin/bookings?${params}`);
-      if (!res.ok) throw new Error('Failed to fetch bookings');
-      const data = await res.json();
-      setBookings(data.bookings);
-      setPagination(data.pagination);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Unknown error');
-    } finally {
-      setLoading(false);
-    }
-  }, [activeStatus, search, page]);
+  const { data: listData, isLoading: loading, isError, error: listError } = useAdminBookings({ status: activeStatus, search, page });
+  const bookings: Booking[] = listData?.bookings ?? [];
+  const pagination: Pagination | null = listData?.pagination ?? null;
+  const error = isError ? (listError instanceof Error ? listError.message : 'Failed to fetch bookings') : null;
 
-  useEffect(() => {
-    fetchBookings();
-  }, [fetchBookings]);
+  const { data: detailBooking, isLoading: detailLoading } = useAdminBookingDetail(selectedId);
+  const updateBooking = useUpdateAdminBooking();
 
-  const openDetail = async (id: string) => {
-    setDetailLoading(true);
+  function showToast(type: 'success' | 'error', msg: string) {
+    setToast({ type, msg });
+    setTimeout(() => setToast(null), 3500);
+  }
+
+  const openDetail = (id: string) => {
+    setSelectedId(id);
     setPanelOpen(true);
-    setDetailBooking(null);
-    try {
-      const res = await fetch(`/api/admin/bookings/${id}`);
-      if (!res.ok) throw new Error('Failed to fetch booking detail');
-      const data = await res.json();
-      setDetailBooking(data);
-      setNewStatus(data.status);
-      setAdminNote('');
-    } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Error loading booking');
-      setPanelOpen(false);
-    } finally {
-      setDetailLoading(false);
+    if (detailBooking?.id !== id) {
+      setNewStatus('');
+    } else {
+      setNewStatus(detailBooking?.status ?? '');
     }
+    setAdminNote('');
   };
+
+  // Sync newStatus when detail data loads
+  if (detailBooking && newStatus === '' && detailBooking.status) {
+    setNewStatus(detailBooking.status);
+  }
 
   const closePanel = () => {
     setPanelOpen(false);
-    setTimeout(() => setDetailBooking(null), 300);
+    setTimeout(() => setSelectedId(null), 300);
   };
 
-  const handleUpdate = async () => {
+  const handleUpdate = () => {
     if (!detailBooking) return;
-    setUpdating(true);
-    try {
-      const body: Record<string, string> = {};
-      if (newStatus !== detailBooking.status) body.status = newStatus;
-      if (adminNote.trim()) body.adminNotes = adminNote.trim();
-      if (Object.keys(body).length === 0) return;
-
-      const res = await fetch(`/api/admin/bookings/${detailBooking.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error('Failed to update booking');
-      await fetchBookings();
-      await openDetail(detailBooking.id);
-    } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Error updating booking');
-    } finally {
-      setUpdating(false);
-    }
+    const body: Record<string, string> = {};
+    if (newStatus !== detailBooking.status) body.status = newStatus;
+    if (adminNote.trim()) body.adminNotes = adminNote.trim();
+    if (Object.keys(body).length === 0) return;
+    updateBooking.mutate(
+      { id: detailBooking.id, ...body },
+      {
+        onSuccess: () => { showToast('success', 'Booking updated'); setAdminNote(''); },
+        onError: () => showToast('error', 'Failed to update booking'),
+      },
+    );
   };
 
   return (
     <div className="space-y-6">
+      {/* Toast */}
+      {toast && (
+        <div className={`fixed top-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-medium border ${
+          toast.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'
+        }`}>
+          {toast.type === 'success'
+            ? <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+            : <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>}
+          {toast.msg}
+        </div>
+      )}
+
       {/* Page Header */}
       <div className="mb-6">
         <div className="flex items-center gap-3">
@@ -245,9 +230,31 @@ export default function BookingsPage() {
             <p className="text-red-600 font-semibold">{error}</p>
           </div>
         ) : loading ? (
-          <div className="p-12 text-center">
-            <div className="inline-block w-7 h-7 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-3" />
-            <p className="text-slate-400 text-sm">Loading bookings...</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-100">
+                  {['ID', 'Customer', 'Event', 'Date', 'City', 'Guests', 'Amount', 'Status', 'Actions'].map(h => (
+                    <th key={h} className="px-6 py-3.5 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={i} className="border-b border-slate-50">
+                    <td className="px-6 py-4"><div className="h-6 w-16 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="flex items-center gap-3"><div className="w-8 h-8 rounded-full bg-slate-100 animate-pulse flex-shrink-0" /><div className="h-4 w-24 bg-slate-100 rounded animate-pulse" /></div></td>
+                    <td className="px-6 py-4"><div className="h-3 w-20 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-3 w-16 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-3 w-14 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-6 w-7 bg-slate-100 rounded-full animate-pulse mx-auto" /></td>
+                    <td className="px-6 py-4"><div className="h-4 w-16 bg-slate-100 rounded animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-6 w-20 bg-slate-100 rounded-full animate-pulse" /></td>
+                    <td className="px-6 py-4"><div className="h-8 w-14 bg-slate-100 rounded-xl animate-pulse" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         ) : bookings.length === 0 ? (
           <div className="p-12 text-center">
@@ -523,10 +530,10 @@ export default function BookingsPage() {
                       </button>
                       <button
                         onClick={handleUpdate}
-                        disabled={updating}
+                        disabled={updateBooking.isPending}
                         className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-indigo-700 transition shadow-sm disabled:opacity-50"
                       >
-                        {updating ? (
+                        {updateBooking.isPending ? (
                           <>
                             <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                             Saving...

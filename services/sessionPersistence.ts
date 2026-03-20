@@ -137,6 +137,13 @@ export const getPlanningProgress = (): PlanningSession | null => {
 };
 
 /**
+ * Check if the user has an active planning session that hasn't been completed
+ */
+export const hasActiveSession = (): boolean => {
+    return getPlanningProgress() !== null;
+};
+
+/**
  * Mark planning session as completed and clear it
  */
 export const completePlanningSession = (): void => {

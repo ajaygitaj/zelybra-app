@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Page, SearchFilters, User, Booking, OnboardingData, UserRole, BookingStatus, CelebrationType, GuestRange } from './types';
+import { useUserConversations } from '@/hooks/useMessages';
+import { authClient } from '@/lib/auth-client';
 import { PlanningProvider } from './contexts/PlanningContext';
 import Navbar from './components/Navbar';
 import BottomNav from './components/BottomNav';
@@ -18,6 +20,7 @@ import OnboardingFlow from './components/OnboardingFlow';
 import ProfileView from './components/ProfileView';
 import MyBookings from './components/MyBookings';
 import AuthModal from './components/AuthModal';
+import LocationModal from './components/LocationModal';
 import Footer from './components/Footer';
 import ValuePreview from './components/ValuePreview';
 import TrustLayer from './components/TrustLayer';
@@ -30,7 +33,8 @@ import VendorCurationCombined from './components/VendorCurationCombined';
 import BookingConfirmation from './components/BookingConfirmation';
 import PaymentPage from './components/PaymentPage';
 import InspirationPage from './components/InspirationPage';
-import ServicesPage from './components/ServicesPage';
+import LiveEventsPage from './components/LiveEventsPage';
+import FloatingChatButton from './components/FloatingChatButton';
 import PlanningBanner from './components/PlanningBanner';
 import ZelybraChoice from './components/ZelybraChoice';
 import ResumePlanningBanner from './components/ResumePlanningBanner';
@@ -40,13 +44,37 @@ import {
   getPlanningProgress,
   clearPlanningProgress,
   addRecentlyViewedVendor,
+  hasActiveSession,
   PlanningSession
 } from './services/sessionPersistence';
 import { Sparkles, ArrowRight, ShieldCheck, Zap, Clock } from 'lucide-react';
 
+// ─── Navigation history type ─────────────────────────────────────────────────
+type NavSnapshot = { page: Page; vendorId: string | null; filters: SearchFilters | null; scrollY: number };
+
+/** Compute URL hash for a given page + state */
+function computeHash(page: Page, vendorId: string | null, filters: SearchFilters | null): string {
+  if (page === Page.Vendors) {
+    const p = new URLSearchParams();
+    if (filters?.city) p.set('city', filters.city);
+    if (filters?.category) p.set('cat', filters.category);
+    return `vendors${p.toString() ? '?' + p.toString() : ''}`;
+  }
+  if (page === Page.VendorDetail && vendorId) return `vendor?id=${encodeURIComponent(vendorId)}`;
+  const map: Partial<Record<Page, string>> = {
+    [Page.Favorites]: 'favorites', [Page.Profile]: 'profile',
+    [Page.Bookings]: 'bookings', [Page.Inspiration]: 'inspiration', [Page.LiveEvents]: 'live-events',
+  };
+  return map[page] ?? 'home';
+}
+
 const App: React.FC = () => {
   const [currentPage, setCurrentPage] = useState<Page>(Page.Home);
   const [searchFilters, setSearchFilters] = useState<SearchFilters | null>(null);
+  const [selectedCity, setSelectedCity] = useState<string | null>(
+    () => localStorage.getItem('zelybra_city')
+  );
+  const [showLocationModal, setShowLocationModal] = useState(false);
   const [intentData, setIntentData] = useState<Partial<OnboardingData> | null>(null);
   const [onboardingData, setOnboardingData] = useState<OnboardingData | null>(null);
   const [selectedCelebrationType, setSelectedCelebrationType] = useState<CelebrationType | undefined>(undefined);
@@ -65,7 +93,6 @@ const App: React.FC = () => {
     contactInfo: { name: string; phone: string; email: string };
     tokenAmount: number;
     totalAmount: number;
-    // Vendor-specific booking (for individual vendor booking flow)
     vendorBooking?: {
       vendorId: string;
       vendorName: string;
@@ -79,6 +106,46 @@ const App: React.FC = () => {
     const saved = localStorage.getItem('zelybra_user');
     return saved ? JSON.parse(saved) : null;
   });
+
+  // On mount, validate the actual Better Auth session against localStorage.
+  // The vendor portal shares the same domain/cookie — if a vendor logged in,
+  // the session cookie changes without updating localStorage, causing API calls
+  // to use the wrong user ID. This syncs the SPA state with the real session.
+  useEffect(() => {
+    authClient.getSession().then((result) => {
+      const sessionUser = result.data?.user;
+
+      if (!sessionUser) {
+        setUser(null);
+        return;
+      }
+
+      const storedRaw = localStorage.getItem('zelybra_user');
+      const localUser: User | null = storedRaw ? JSON.parse(storedRaw) : null;
+
+      if (!localUser || localUser.id !== sessionUser.id) {
+        const role = (sessionUser as Record<string, unknown>).role as string;
+        if (role === 'vendor' || role === 'admin') {
+          // Vendor/admin session active — clear customer state
+          setUser(null);
+        } else {
+          // Different customer session — sync SPA user from session data
+          setUser({
+            id: sessionUser.id,
+            name: sessionUser.name ?? '',
+            phone: (sessionUser as Record<string, unknown>).phone as string ?? '',
+            email: sessionUser.email ?? undefined,
+            city: (sessionUser as Record<string, unknown>).city as string ?? 'Mumbai',
+            avatar: sessionUser.image ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80',
+            role: UserRole.User,
+            createdAt: new Date().toISOString(),
+          });
+        }
+      }
+      // If localUser.id === sessionUser.id → already in sync, no change needed
+    });
+  }, []);
+
   const [favorites, setFavorites] = useState<string[]>(() => {
     if (typeof window === 'undefined') return [];
     const saved = localStorage.getItem('zelybra_favorites');
@@ -102,6 +169,127 @@ const App: React.FC = () => {
   });
   const [showResumeBanner, setShowResumeBanner] = useState(true);
 
+  // ─── Navigation history stack ───────────────────────────────────────────────
+  const [pageHistory, setPageHistory] = useState<NavSnapshot[]>([]);
+
+  const pendingScrollY = useRef<number | null>(null);
+
+  /** Navigate forward — saves current state so navigateBack can restore it */
+  const navigateTo = (page: Page, opts?: { vendorId?: string | null; filters?: SearchFilters | null; fromFilters?: SearchFilters | null }) => {
+    const newVendorId = opts?.vendorId !== undefined ? (opts.vendorId ?? null) : selectedVendorId;
+    const newFilters = opts?.filters !== undefined ? opts.filters : searchFilters;
+    const filtersForHistory = opts?.fromFilters !== undefined ? opts.fromFilters : searchFilters;
+    window.history.pushState(null, '', `#${computeHash(page, newVendorId, newFilters)}`);
+    setPageHistory(h => [...h, { page: currentPage, vendorId: selectedVendorId, filters: filtersForHistory, scrollY: window.scrollY }]);
+    if (opts?.vendorId !== undefined) setSelectedVendorId(opts.vendorId ?? null);
+    if (opts?.filters !== undefined) setSearchFilters(opts.filters);
+    setCurrentPage(page);
+  };
+
+  /** Go back to the previous snapshot (preserves vendor/filters/scroll context) */
+  const navigateBack = () => {
+    const snap = pageHistory[pageHistory.length - 1];
+    if (!snap) { setCurrentPage(Page.Home); return; }
+    setPageHistory(h => h.slice(0, -1));
+    if (snap.vendorId !== undefined) setSelectedVendorId(snap.vendorId);
+    if (snap.filters !== undefined) setSearchFilters(snap.filters);
+    pendingScrollY.current = snap.scrollY;
+    setCurrentPage(snap.page);
+  };
+
+  const { data: msgThreads = [] } = useUserConversations(!!user);
+  const totalUnreadMessages = (msgThreads as Array<{ unreadCount?: number }>).reduce((s, t) => s + (t.unreadCount ?? 0), 0);
+
+  /** Top-level nav (Navbar / BottomNav) — saves current state so browser back can return here */
+  const resetTo = (page: Page) => {
+    if (page === Page.Messaging) {
+      window.location.href = '/messages';
+      return;
+    }
+    window.history.pushState(null, '', `#${computeHash(page, null, null)}`);
+    if (page !== currentPage) {
+      setPageHistory(h => [...h, { page: currentPage, vendorId: selectedVendorId, filters: searchFilters, scrollY: window.scrollY }]);
+    }
+    setCurrentPage(page);
+  };
+
+  // Keep a stable ref to navigateBack so the popstate listener always calls the latest version
+  const navigateBackRef = useRef(navigateBack);
+  useEffect(() => { navigateBackRef.current = navigateBack; });
+
+  // ─── URL hash sync ───────────────────────────────────────────────────────────
+
+  // Browser back/forward button — delegate to our internal history stack
+  useEffect(() => {
+    const handler = () => navigateBackRef.current();
+    window.addEventListener('popstate', handler);
+    return () => window.removeEventListener('popstate', handler);
+  }, []);
+
+  // On mount: restore app state from URL hash (enables reload persistence + deep links)
+  useEffect(() => {
+    const hash = window.location.hash.slice(1); // strip leading #
+    if (!hash) return;
+    const [path, qs] = hash.split('?');
+    const p = new URLSearchParams(qs || '');
+    if (path === 'vendors') {
+      const filters: SearchFilters = { city: p.get('city') || '', category: p.get('cat') || '' };
+      setSearchFilters(filters);
+      setCurrentPage(Page.Vendors);
+    } else if (path === 'vendor') {
+      const id = p.get('id');
+      if (id) { setSelectedVendorId(id); setCurrentPage(Page.VendorDetail); }
+    } else if (path === 'favorites') {
+      setCurrentPage(Page.Favorites);
+    } else if (path === 'profile') {
+      setCurrentPage(Page.Profile);
+    } else if (path === 'bookings') {
+      setCurrentPage(Page.Bookings);
+    } else if (path === 'inspiration') {
+      setCurrentPage(Page.Inspiration);
+    } else if (path === 'live-events') {
+      setCurrentPage(Page.LiveEvents);
+    } else if (path === 'planning') {
+      setCurrentPage(Page.Planning);
+    } else if (path === 'onboarding') {
+      setCurrentPage(Page.Onboarding);
+    } else if (path === 'packages') {
+      setCurrentPage(Page.Packages);
+    }
+  }, []); // run once on mount only
+
+  // On every navigation change: write current state to URL hash
+  useEffect(() => {
+    let hash = 'home';
+    if (currentPage === Page.Vendors) {
+      const p = new URLSearchParams();
+      if (searchFilters?.city) p.set('city', searchFilters.city);
+      if (searchFilters?.category) p.set('cat', searchFilters.category);
+      hash = `vendors${p.toString() ? '?' + p.toString() : ''}`;
+    } else if (currentPage === Page.VendorDetail && selectedVendorId) {
+      hash = `vendor?id=${encodeURIComponent(selectedVendorId)}`;
+    } else if (currentPage === Page.Favorites) {
+      hash = 'favorites';
+    } else if (currentPage === Page.Profile) {
+      hash = 'profile';
+    } else if (currentPage === Page.Bookings) {
+      hash = 'bookings';
+    } else if (currentPage === Page.Inspiration) {
+      hash = 'inspiration';
+    } else if (currentPage === Page.LiveEvents) {
+      hash = 'live-events';
+    } else if (currentPage === Page.Planning || currentPage === Page.PlanningSnapshot) {
+      hash = 'planning';
+    } else if (currentPage === Page.Onboarding) {
+      hash = 'onboarding';
+    } else if (currentPage === Page.Packages) {
+      hash = 'packages';
+    }
+    window.history.replaceState(null, '', `#${hash}`);
+  }, [currentPage, selectedVendorId, searchFilters]);
+
+  // ─── localStorage sync ───────────────────────────────────────────────────────
+
   useEffect(() => {
     localStorage.setItem('zelybra_favorites', JSON.stringify(favorites));
   }, [favorites]);
@@ -122,37 +310,32 @@ const App: React.FC = () => {
     }
   }, [user]);
 
-  // Scroll to top when page changes
+  // Scroll to top on forward navigation; restore position on back navigation
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    if (pendingScrollY.current !== null) {
+      const y = pendingScrollY.current;
+      pendingScrollY.current = null;
+      requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' }));
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   }, [currentPage]);
 
-  // Auto-redirect to Onboarding when navigating to Planning with active session
-  useEffect(() => {
-    if (currentPage === Page.Planning && savedPlanningSession && savedPlanningSession.currentStep > 1) {
-      // User has an active session - skip the planning dashboard and go directly to onboarding
-      if (savedPlanningSession.celebrationType) {
-        setSelectedCelebrationType(savedPlanningSession.celebrationType);
-      }
-      if (savedPlanningSession.city) {
-        setHeroCity(savedPlanningSession.city);
-      }
-      setCurrentPage(Page.Onboarding);
-    }
-  }, [currentPage, savedPlanningSession]);
+  // Auto-redirect removed intentionally to prevent infinite redirect loop
+
+  // ─── Handlers ────────────────────────────────────────────────────────────────
 
   const handleSearch = (filters: SearchFilters) => {
-    setSearchFilters(filters);
-    setCurrentPage(Page.Vendors);
+    navigateTo(Page.Vendors, { filters });
   };
 
   const handleHeroIntent = (data: Partial<OnboardingData>) => {
     setIntentData(data);
     if (data.celebrationType) {
       setSelectedCelebrationType(data.celebrationType);
-      setCurrentPage(Page.Onboarding);
+      navigateTo(Page.Onboarding);
     } else {
-      setCurrentPage(Page.PlanningSnapshot);
+      navigateTo(Page.PlanningSnapshot);
     }
   };
 
@@ -160,21 +343,19 @@ const App: React.FC = () => {
     setSelectedCelebrationType(celebrationType);
     setHeroCity(city);
     setHeroGuests(guests);
-    setCurrentPage(Page.Onboarding);
+    navigateTo(Page.Onboarding);
   };
 
   // Resume Planning Handlers
   const handleResumePlanning = () => {
     if (savedPlanningSession) {
-      // Set the saved data
       if (savedPlanningSession.celebrationType) {
         setSelectedCelebrationType(savedPlanningSession.celebrationType);
       }
       if (savedPlanningSession.city) {
         setHeroCity(savedPlanningSession.city);
       }
-      // Navigate to onboarding
-      setCurrentPage(Page.Onboarding);
+      navigateTo(Page.Onboarding);
       setShowResumeBanner(false);
     }
   };
@@ -183,7 +364,7 @@ const App: React.FC = () => {
     clearPlanningProgress();
     setSavedPlanningSession(null);
     setShowResumeBanner(false);
-    setCurrentPage(Page.Onboarding);
+    navigateTo(Page.Onboarding);
   };
 
   const handleDismissResumeBanner = () => {
@@ -193,8 +374,7 @@ const App: React.FC = () => {
   // Track vendor views for recently viewed
   const handleVendorView = (vendorId: string) => {
     addRecentlyViewedVendor(vendorId);
-    setSelectedVendorId(vendorId);
-    setCurrentPage(Page.VendorDetail);
+    navigateTo(Page.VendorDetail, { vendorId });
   };
 
   const handleOnboardingComplete = (data: OnboardingData) => {
@@ -207,41 +387,55 @@ const App: React.FC = () => {
       city: data.city || 'Mumbai',
       avatar: user?.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=100&q=80',
       role: UserRole.User,
-      createdAt: user?.createdAt || new Date().toISOString()
+      createdAt: user?.createdAt || new Date().toISOString(),
+      onboardingComplete: true
     };
     setUser(updatedUser);
-    // Go to packages page after onboarding
-    setCurrentPage(Page.Packages);
+    navigateTo(Page.Planning);
   };
 
   const handlePackageSelect = (packageId: string, customizations: any) => {
     console.log('Selected package:', packageId, customizations);
-    // Store package data and navigate to vendor curation
     setSelectedPackageData({ packageId, customizations });
-    setCurrentPage(Page.VendorCuration);
+
+    // If onboardingData is null (e.g. user came from dashboard banner), hydrate it from session
+    if (!onboardingData) {
+      const session = getPlanningProgress();
+      if (session) {
+        const hydrated: OnboardingData = {
+          celebrationType: session.celebrationType || CelebrationType.Birthday,
+          city: session.city || selectedCity || 'Mumbai',
+          eventDate: session.eventDate || '',
+          guestRange: (session.guestRange || '50-100') as GuestRange,
+          budgetRange: session.budgetRange || '₹25K-50K',
+        };
+        setOnboardingData(hydrated);
+      }
+    }
+
+    navigateTo(Page.VendorCuration);
   };
 
   const handleCurationComplete = (selections: Record<string, string>) => {
     setVendorSelections(selections);
-    setCurrentPage(Page.BookingConfirmation);
+    navigateTo(Page.BookingConfirmation);
   };
 
   // Hybrid flow: when user clicks "Let Zelybra Choose All" in step-by-step view
   const handleAutoSelectAll = (autoSelections: Record<string, string>) => {
     setVendorSelections(autoSelections);
-    setCurrentPage(Page.VendorCurationSummary); // Navigate to combined view with pre-filled selections
+    navigateTo(Page.VendorCurationSummary);
   };
 
   const handleBookingConfirm = (bookingData: any) => {
     console.log('Proceeding to payment:', bookingData);
-    // Store payment data and navigate to payment page
     setPaymentData({
       eventDate: bookingData.eventDate,
       contactInfo: bookingData.contactInfo,
       tokenAmount: bookingData.tokenAmount,
       totalAmount: bookingData.totalAmount
     });
-    setCurrentPage(Page.Payment);
+    navigateTo(Page.Payment);
   };
 
   // Handle proceed to payment from VendorDetail (individual vendor booking)
@@ -265,14 +459,13 @@ const App: React.FC = () => {
       totalAmount: data.totalAmount,
       vendorBooking: data.vendorBooking
     });
-    setCurrentPage(Page.Payment);
+    navigateTo(Page.Payment);
   };
 
   // Called after payment is successful
   const handlePaymentComplete = () => {
     if (!paymentData) return;
 
-    // Check if this is a vendor-specific booking or package booking
     if (paymentData.vendorBooking) {
       // Individual vendor booking
       const newBooking: Booking = {
@@ -328,13 +521,22 @@ const App: React.FC = () => {
       setBookings([newBooking, ...bookings]);
     }
 
-    setPaymentData(null); // Clear payment data
-    setCurrentPage(Page.Bookings);
+    setPaymentData(null);
+    navigateTo(Page.Bookings);
   };
 
-  const handleVendorSelect = (id: string) => {
-    setSelectedVendorId(id);
-    setCurrentPage(Page.VendorDetail);
+  const handleCityChange = (city: string) => {
+    localStorage.setItem('zelybra_city', city);
+    setSelectedCity(city);
+    setSearchFilters(prev => ({ ...prev, city }));
+    setShowLocationModal(false);
+  };
+
+  const handleVendorSelect = (id: string, currentFilters?: { city: string; category: string }) => {
+    const fromFilters = currentFilters
+      ? { ...searchFilters, city: currentFilters.city, category: currentFilters.category }
+      : searchFilters;
+    navigateTo(Page.VendorDetail, { vendorId: id, fromFilters });
   };
 
   const toggleFavorite = (id: string) => {
@@ -354,23 +556,20 @@ const App: React.FC = () => {
   const renderEmptyPlanningState = () => (
     <div className="min-h-[85vh] flex flex-col items-center justify-start pt-12 md:pt-16 pb-16 px-4 sm:px-6 font-inter bg-stone-50">
       <div className="max-w-3xl w-full text-center">
-        {/* Semantic Badge - Step Indicator */}
         <div className="inline-flex items-center gap-2 bg-pink-50 border border-pink-100 rounded-full px-4 py-1.5 mb-8">
           <div className="w-2 h-2 bg-pink-500 rounded-full animate-pulse"></div>
           <span className="text-xs font-semibold text-pink-600 uppercase tracking-wider">Planning · Step 1</span>
         </div>
 
-        {/* Outcome-Oriented Headline */}
         <div className="space-y-2 mb-6">
           <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-stone-900 leading-tight tracking-tight">
-            Your Personal Wedding Plan
+            Your Celebration Plan
           </h1>
           <p className="font-display text-2xl sm:text-3xl md:text-4xl font-semibold text-pink-600">
-            Built Around You
+            Personalized. Effortless.
           </p>
         </div>
 
-        {/* Scannable Subtext - Two Layers */}
         <div className="space-y-2 mb-8">
           <p className="text-stone-700 text-lg md:text-xl font-medium max-w-xl mx-auto">
             Answer a few questions to unlock your personalized plan in under 2 minutes.
@@ -380,32 +579,28 @@ const App: React.FC = () => {
           </p>
         </div>
 
-        {/* Primary CTA - Human Copy */}
         <div className="flex flex-col items-center gap-3 mb-4">
           <button
-            onClick={() => setCurrentPage(Page.Onboarding)}
+            onClick={() => navigateTo(Page.Onboarding)}
             className="w-full sm:w-auto bg-stone-900 text-white px-10 sm:px-14 py-5 rounded-2xl font-bold text-base hover:bg-pink-600 transition-all duration-300 shadow-xl hover:shadow-2xl hover:shadow-pink-200/50 active:scale-[0.98] flex items-center justify-center gap-3 group"
           >
-            Start My Wedding Plan
+            Start Planning
             <ArrowRight size={20} className="group-hover:transtone-x-1 transition-transform" />
           </button>
         </div>
 
-        {/* Step & Time Reassurance */}
         <p className="text-stone-400 text-sm mb-12">
-          Step 1 of 3 • Takes about 2 minutes
+          Step 1 of 5 • Takes about 2 minutes
         </p>
 
-        {/* Visual Divider */}
         <div className="w-full max-w-lg mx-auto h-px bg-gradient-to-r from-transparent via-stone-200 to-transparent mb-10"></div>
 
-        {/* Feature Cards - Outcome-Focused */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {[
             {
               icon: <ShieldCheck size={22} />,
               label: "Real Vendor Data",
-              desc: "No guesswork. Real vendor data from 5,000+ weddings."
+              desc: "No guesswork. Real vendor data from 5,000+ celebrations."
             },
             {
               icon: <Clock size={22} />,
@@ -436,7 +631,6 @@ const App: React.FC = () => {
       case Page.Home:
         return (
           <>
-            {/* Resume Planning Banner - show if there's an incomplete session */}
             {savedPlanningSession && showResumeBanner && savedPlanningSession.currentStep > 1 && (
               <div className="max-w-7xl mx-auto px-6 pt-6">
                 <ResumePlanningBanner
@@ -449,15 +643,13 @@ const App: React.FC = () => {
             )}
             <Hero
               onSearch={(filters) => {
-                setSearchFilters({ category: '', city: '', guests: '', budget: '', ...filters });
-                setCurrentPage(Page.Vendors);
+                navigateTo(Page.Vendors, { filters: { category: '', city: '', guests: '', budget: '', ...filters } });
               }}
               onStartOnboarding={handleStartOnboarding}
             />
             <IntentReinforcementStrip />
             <ScrollAnchor label="Premium vendors" />
-            <ZelybraChoice onVendorSelect={handleVendorView} onViewAll={() => { setSearchFilters({ featured: true }); setCurrentPage(Page.Vendors); }} />
-            {/* Recently Viewed Section */}
+            <ZelybraChoice onVendorSelect={handleVendorView} onViewAll={() => navigateTo(Page.Vendors, { filters: { featured: true } })} />
             <RecentlyViewedSection
               onVendorSelect={handleVendorView}
               favorites={favorites}
@@ -466,9 +658,9 @@ const App: React.FC = () => {
               onToggleCompare={toggleCompare}
             />
             <ScrollAnchor label="Browse categories" />
-            <CategoryGrid onCategorySelect={(cat) => handleSearch({ category: cat, city: '', guests: '', budget: '' })} />
+            <CategoryGrid onCategorySelect={(cat) => navigateTo(Page.Vendors, { filters: { category: cat, city: '', guests: '', budget: '' } })} />
             <ScrollAnchor label="Real celebrations" />
-            <RealWeddings onViewAllStories={() => setCurrentPage(Page.Inspiration)} />
+            <RealWeddings onViewAllStories={() => navigateTo(Page.Inspiration)} />
             <TrustSafetyStrip />
           </>
         );
@@ -476,31 +668,54 @@ const App: React.FC = () => {
         return intentData ? (
           <ValuePreview
             data={intentData}
-            onConfirm={() => setCurrentPage(Page.Onboarding)}
+            onConfirm={() => navigateTo(Page.Onboarding)}
             onExplore={() => {
-              setSearchFilters({ city: intentData.city || '', budget: (intentData as OnboardingData & { budget?: string }).budget || '', guests: (intentData as OnboardingData & { guestCount?: string }).guestCount || intentData.guestRange || '', category: '' });
-              setCurrentPage(Page.Vendors);
+              navigateTo(Page.Vendors, {
+                filters: {
+                  city: intentData.city || '',
+                  budget: (intentData as OnboardingData & { budget?: string }).budget || '',
+                  guests: (intentData as OnboardingData & { guestCount?: string }).guestCount || intentData.guestRange || '',
+                  category: ''
+                }
+              });
             }}
           />
-        ) : <Hero onSearch={(filters) => { setSearchFilters({ ...filters, category: '', budget: '' }); setCurrentPage(Page.Vendors); }} onStartOnboarding={() => setCurrentPage(Page.Onboarding)} />;
+        ) : <Hero onSearch={(filters) => navigateTo(Page.Vendors, { filters: { ...filters, category: '', budget: '' } })} onStartOnboarding={() => navigateTo(Page.Onboarding)} />;
       case Page.Onboarding:
         return <OnboardingFlow onComplete={handleOnboardingComplete} initialCelebrationType={selectedCelebrationType} initialCity={heroCity} initialGuests={heroGuests} />;
-      case Page.Packages:
-        return onboardingData ? (
+      case Page.Packages: {
+        // Hydrate onboardingData from session if not yet set
+        const effectiveData = onboardingData || (() => {
+          const session = getPlanningProgress();
+          if (session) {
+            return {
+              celebrationType: session.celebrationType || CelebrationType.Birthday,
+              city: session.city || selectedCity || 'Mumbai',
+              eventDate: session.eventDate || '',
+              guestRange: (session.guestRange || '50-100') as GuestRange,
+              budgetRange: session.budgetRange || '₹25K-50K',
+            } as OnboardingData;
+          }
+          return null;
+        })();
+
+        return effectiveData ? (
           <PackageSelector
-            celebrationType={onboardingData.celebrationType}
-            guestRange={onboardingData.guestRange}
-            city={onboardingData.city}
+            celebrationType={effectiveData.celebrationType}
+            guestRange={effectiveData.guestRange}
+            city={effectiveData.city}
             onPackageSelect={handlePackageSelect}
-            onBack={() => setCurrentPage(Page.Onboarding)}
+            onBack={() => navigateTo(Page.Planning)}
           />
         ) : (
           <PackageSelector
             celebrationType={selectedCelebrationType || CelebrationType.Birthday}
             guestRange="50-100"
             onPackageSelect={handlePackageSelect}
+            onBack={() => navigateTo(Page.Planning)}
           />
         );
+      }
       case Page.VendorCuration:
         return selectedPackageData && onboardingData ? (
           <VendorCurationStepByStep
@@ -509,12 +724,11 @@ const App: React.FC = () => {
             celebrationType={onboardingData.celebrationType}
             city={onboardingData.city}
             onComplete={handleCurationComplete}
-            onBack={() => setCurrentPage(Page.Packages)}
-            onAutoSelectAll={handleAutoSelectAll} // Hybrid flow trigger
+            onBack={() => navigateTo(Page.Packages)}
+            onAutoSelectAll={handleAutoSelectAll}
           />
         ) : null;
       case Page.VendorCurationSummary:
-        // Combined view with pre-filled selections (from "Let Zelybra Choose All")
         return selectedPackageData && onboardingData ? (
           <VendorCurationCombined
             packageId={selectedPackageData.packageId}
@@ -523,7 +737,7 @@ const App: React.FC = () => {
             city={onboardingData.city}
             initialSelections={vendorSelections}
             onComplete={handleCurationComplete}
-            onBack={() => setCurrentPage(Page.VendorCuration)}
+            onBack={() => navigateTo(Page.VendorCuration)}
           />
         ) : null;
       case Page.BookingConfirmation:
@@ -535,13 +749,11 @@ const App: React.FC = () => {
             celebrationType={onboardingData.celebrationType}
             city={onboardingData.city}
             onConfirm={handleBookingConfirm}
-            onBack={() => setCurrentPage(Page.VendorCuration)}
+            onBack={() => navigateTo(Page.VendorCuration)}
           />
         ) : null;
       case Page.Payment:
-        // Handle both package bookings and individual vendor bookings
         if (paymentData) {
-          // Vendor booking (individual vendor)
           if (paymentData.vendorBooking) {
             return (
               <PaymentPage
@@ -551,11 +763,10 @@ const App: React.FC = () => {
                 totalAmount={paymentData.totalAmount}
                 vendorBooking={paymentData.vendorBooking}
                 onPaymentComplete={handlePaymentComplete}
-                onBack={() => setCurrentPage(Page.VendorDetail)}
+                onBack={() => navigateTo(Page.VendorDetail)}
               />
             );
           }
-          // Package booking
           if (selectedPackageData && onboardingData) {
             return (
               <PaymentPage
@@ -568,15 +779,15 @@ const App: React.FC = () => {
                 tokenAmount={paymentData.tokenAmount}
                 totalAmount={paymentData.totalAmount}
                 onPaymentComplete={handlePaymentComplete}
-                onBack={() => setCurrentPage(Page.BookingConfirmation)}
+                onBack={() => navigateTo(Page.BookingConfirmation)}
               />
             );
           }
         }
         return null;
       case Page.Planning:
-        return (user as (User & { onboardingComplete?: boolean }) | null)?.onboardingComplete ? (
-          <PlanningDashboard user={user} onVendorSelect={handleVendorSelect} />
+        return ((user as (User & { onboardingComplete?: boolean }) | null)?.onboardingComplete || hasActiveSession()) ? (
+          <PlanningDashboard user={user} onVendorSelect={handleVendorSelect} setPage={navigateTo} />
         ) : renderEmptyPlanningState();
       case Page.Vendors:
         return (
@@ -587,14 +798,16 @@ const App: React.FC = () => {
             onToggleFavorite={toggleFavorite}
             compareIds={compareIds}
             onToggleCompare={toggleCompare}
-            onOpenCompare={() => setCurrentPage(Page.Compare)}
+            onOpenCompare={() => navigateTo(Page.Compare)}
+            onBack={navigateBack}
+            defaultCity={selectedCity ?? ''}
           />
         );
       case Page.VendorDetail:
         return selectedVendorId ? (
           <VendorDetail
             vendorId={selectedVendorId}
-            onBack={() => setCurrentPage(Page.Vendors)}
+            onBack={navigateBack}
             isFavorite={favorites.includes(selectedVendorId)}
             onToggleFavorite={() => toggleFavorite(selectedVendorId)}
             user={user}
@@ -605,7 +818,7 @@ const App: React.FC = () => {
           />
         ) : null;
       case Page.Compare:
-        return <ComparisonView compareIds={compareIds} onBack={() => setCurrentPage(Page.Vendors)} onVendorSelect={handleVendorSelect} onRemove={toggleCompare} />;
+        return <ComparisonView compareIds={compareIds} onBack={navigateBack} onVendorSelect={handleVendorSelect} onRemove={toggleCompare} />;
       case Page.Profile:
         return user ? (
           <ProfileView
@@ -613,9 +826,9 @@ const App: React.FC = () => {
             onLogout={() => setUser(null)}
             bookings={bookings}
             onNavigate={(page) => {
-              if (page === 'bookings') setCurrentPage(Page.Bookings);
-              else if (page === 'favorites') setCurrentPage(Page.Favorites);
-              else if (page === 'home') setCurrentPage(Page.Home);
+              if (page === 'bookings') navigateTo(Page.Bookings);
+              else if (page === 'favorites') navigateTo(Page.Favorites);
+              else if (page === 'home') resetTo(Page.Home);
             }}
           />
         ) : (
@@ -633,7 +846,7 @@ const App: React.FC = () => {
                 Sign In / Create Account
               </button>
               <button
-                onClick={() => setCurrentPage(Page.Home)}
+                onClick={() => resetTo(Page.Home)}
                 className="mt-4 text-stone-500 hover:text-stone-700 text-sm font-medium"
               >
                 Continue as Guest
@@ -642,7 +855,7 @@ const App: React.FC = () => {
           </div>
         );
       case Page.Bookings:
-        return <MyBookings bookings={bookings} setPage={setCurrentPage} />;
+        return <MyBookings bookings={bookings} setPage={resetTo} />;
       case Page.Favorites:
         return (
           <FavoritesView
@@ -651,52 +864,49 @@ const App: React.FC = () => {
             onRemoveFavorite={toggleFavorite}
             compareIds={compareIds}
             onToggleCompare={toggleCompare}
-            onOpenCompare={() => setCurrentPage(Page.Compare)}
+            onOpenCompare={() => navigateTo(Page.Compare)}
           />
         );
       case Page.Inspiration:
         return (
           <InspirationPage
-            onSelectCelebration={(type) => {
-              setSelectedCelebrationType(type);
-              setCurrentPage(Page.Onboarding);
-            }}
+            onBack={navigateBack}
+            setPage={resetTo}
           />
         );
-      case Page.Services:
+      case Page.LiveEvents:
         return (
-          <ServicesPage
-            onCategorySelect={(category) => {
-              setSearchFilters({ category, city: '', guests: '', budget: '' });
-              setCurrentPage(Page.Vendors);
-            }}
-            onStartPlanning={() => setCurrentPage(Page.Onboarding)}
-            onContactUs={() => setIsAuthModalOpen(true)}
-          />
+          <LiveEventsPage setPage={resetTo} />
         );
       default:
-        return <Hero onSearch={handleSearch} onStartOnboarding={() => setCurrentPage(Page.Onboarding)} />;
+        return <Hero onSearch={handleSearch} onStartOnboarding={() => navigateTo(Page.Onboarding)} />;
     }
   };
 
-  // Determine if planning banner should show
   const showPlanningBanner = [Page.Vendors, Page.VendorDetail, Page.Favorites, Page.Compare].includes(currentPage);
 
   return (
     <PlanningProvider>
       <div className="min-h-screen flex flex-col bg-stone-25">
-        <Navbar current={currentPage} setPage={setCurrentPage} favoritesCount={favorites.length} bookingsCount={bookings.length} user={user} onAuthClick={() => setIsAuthModalOpen(true)} />
-        {showPlanningBanner && <PlanningBanner onEdit={() => setCurrentPage(Page.Home)} />}
+        <Navbar current={currentPage} setPage={resetTo} favoritesCount={favorites.length} bookingsCount={bookings.length} user={user} onAuthClick={() => setIsAuthModalOpen(true)} selectedCity={selectedCity} onChangeCity={() => setShowLocationModal(true)} unreadMessagesCount={totalUnreadMessages} />
+        {showPlanningBanner && <PlanningBanner onEdit={() => resetTo(Page.Home)} />}
         <main className="flex-grow pb-24 lg:pb-0">{renderContent()}</main>
         {currentPage !== Page.VendorDetail && (
-          <BottomNav current={currentPage} setPage={setCurrentPage} favoritesCount={favorites.length} bookingsCount={bookings.length} hasUser={!!user} />
+          <BottomNav current={currentPage} setPage={resetTo} favoritesCount={favorites.length} bookingsCount={bookings.length} hasUser={!!user} />
         )}
         <Footer />
+        <FloatingChatButton user={user} onOpenMessages={() => { window.location.href = '/messages'; }} />
         <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} onLogin={setUser} />
+        {showLocationModal && (
+          <LocationModal
+            onSelect={handleCityChange}
+            onClose={() => setShowLocationModal(false)}
+            currentCity={selectedCity ?? undefined}
+          />
+        )}
       </div>
     </PlanningProvider>
   );
 };
 
 export default App;
-

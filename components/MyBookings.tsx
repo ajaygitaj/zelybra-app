@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Booking, BookingStatus, Page } from '../types';
 import {
   Calendar, Clock, CheckCircle2, XCircle, ChevronDown, ChevronUp,
@@ -41,8 +42,8 @@ const getReminders = (booking: Booking) => {
 };
 
 const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
+  const router = useRouter();
   const [expandedBooking, setExpandedBooking] = useState<string | null>(null);
-  const [showMessageModal, setShowMessageModal] = useState<string | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState<string | null>(null);
   const [showPaymentModal, setShowPaymentModal] = useState<string | null>(null);
   const [actionFeedback, setActionFeedback] = useState<{ bookingId: string; type: string; message: string } | null>(null);
@@ -200,7 +201,7 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
                           {/* Action Buttons - Industry Standard Size */}
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <button
-                              onClick={() => setShowMessageModal(booking.id)}
+                              onClick={() => router.push(`/messages?vendorId=${booking.vendorId}`)}
                               className="flex items-center justify-center gap-3 bg-white py-4 px-5 rounded-2xl border border-stone-200 hover:border-pink-300 hover:bg-pink-50 text-base font-semibold text-stone-700 hover:text-pink-600 transition-all"
                             >
                               <MessageCircle size={22} /> Message Vendor
@@ -240,34 +241,6 @@ const MyBookings: React.FC<MyBookingsProps> = ({ bookings, setPage }) => {
                                   className="flex-1 bg-white text-stone-600 py-2 rounded-lg text-sm font-medium border border-stone-200 hover:bg-stone-50 transition-colors"
                                 >
                                   Keep Booking
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Message Modal */}
-                          {showMessageModal === booking.id && (
-                            <div className="p-4 bg-white border border-pink-200 rounded-xl">
-                              <div className="flex items-center justify-between mb-3">
-                                <h4 className="font-semibold text-stone-800">Message {booking.vendorName}</h4>
-                                <button onClick={() => setShowMessageModal(null)} className="text-stone-400 hover:text-stone-600">
-                                  <XCircle size={18} />
-                                </button>
-                              </div>
-                              <textarea
-                                placeholder="Type your message here..."
-                                className="w-full p-3 border border-stone-200 rounded-xl text-sm resize-none h-24 focus:outline-none focus:border-pink-500 focus:ring-2 focus:ring-pink-100"
-                              />
-                              <div className="flex gap-2 mt-3">
-                                <button
-                                  onClick={() => {
-                                    setShowMessageModal(null);
-                                    setActionFeedback({ bookingId: booking.id, type: 'success', message: 'Message sent to vendor!' });
-                                    setTimeout(() => setActionFeedback(null), 3000);
-                                  }}
-                                  className="flex-1 bg-gradient-to-r from-pink-600 to-fuchsia-600 text-white py-2.5 rounded-lg text-sm font-medium hover:shadow-lg transition-all"
-                                >
-                                  Send Message
                                 </button>
                               </div>
                             </div>

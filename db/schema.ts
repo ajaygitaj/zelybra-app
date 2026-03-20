@@ -74,6 +74,20 @@ export const paymentStatusEnum = pgEnum('payment_status', [
   'refunded',
 ]);
 export const messageTypeEnum = pgEnum('message_type', ['text', 'image', 'system']);
+export const eventStatusEnum = pgEnum('event_status', [
+  'draft',
+  'pending',
+  'approved',
+  'rejected',
+  'live',
+  'completed',
+]);
+export const eventPlacementEnum = pgEnum('event_placement', ['standard', 'spotlight', 'hero']);
+export const eventBookingStatusEnum = pgEnum('event_booking_status', [
+  'pending',
+  'confirmed',
+  'cancelled',
+]);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // USERS
@@ -82,11 +96,55 @@ export const messageTypeEnum = pgEnum('message_type', ['text', 'image', 'system'
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   phone: text('phone').unique(),
-  fullName: text('full_name').notNull(),
-  email: text('email'),
+  // Required by Better Auth's phoneNumber plugin
+  phoneNumber: text('phone_number').unique(),
+  phoneNumberVerified: boolean('phone_number_verified').default(false),
+  fullName: text('full_name').notNull().default(''),
+  email: text('email').unique(),
+  emailVerified: boolean('email_verified').default(false).notNull(),
   city: text('city'),
   avatarUrl: text('avatar_url'),
   role: userRoleEnum('role').default('user').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BETTER AUTH TABLES
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const sessions = pgTable('session', {
+  id: text('id').primaryKey(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  token: text('token').notNull().unique(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  ipAddress: text('ip_address'),
+  userAgent: text('user_agent'),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+});
+
+export const accounts = pgTable('account', {
+  id: text('id').primaryKey(),
+  accountId: text('account_id').notNull(),
+  providerId: text('provider_id').notNull(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  accessToken: text('access_token'),
+  refreshToken: text('refresh_token'),
+  idToken: text('id_token'),
+  accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
+  scope: text('scope'),
+  password: text('password'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const verifications = pgTable('verification', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  value: text('value').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
@@ -146,8 +204,11 @@ export const vendorServices = pgTable('vendor_services', {
     .notNull(),
   serviceName: text('service_name').notNull(),
   description: text('description'),
+  category: text('category').notNull().default(''),
+  city: text('city').notNull().default(''),
   basePrice: integer('base_price').notNull(),
   pricePerGuest: integer('price_per_guest'),
+  imageUrl: text('image_url'),
   guestSlabs: jsonb('guest_slabs'),
   inclusions: text('inclusions').array().default([]),
   exclusions: text('exclusions').array().default([]),
@@ -284,6 +345,101 @@ export const payments = pgTable(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
+// EVENTS ENGINE
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const events = pgTable(
+  'events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    vendorId: uuid('vendor_id')
+      .references(() => vendorProfiles.id, { onDelete: 'cascade' })
+      .notNull(),
+    title: text('title').notNull(),
+    description: text('description'),
+    category: text('category').notNull(),
+    venue: text('venue').notNull(),
+    city: text('city').notNull(),
+    date: date('date').notNull(),
+    time: text('time').notNull(),
+    coverImage: text('cover_image'),
+    status: eventStatusEnum('status').default('draft').notNull(),
+    placement: eventPlacementEnum('placement').default('standard').notNull(),
+    isFree: boolean('is_free').default(false).notNull(),
+    views: integer('views').default(0).notNull(),
+    clicks: integer('clicks').default(0).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('events_vendor_idx').on(table.vendorId),
+    index('events_status_placement_idx').on(table.status, table.placement),
+    index('events_city_date_idx').on(table.city, table.date),
+  ]
+);
+
+export const eventTicketTiers = pgTable('event_ticket_tiers', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  eventId: uuid('event_id')
+    .references(() => events.id, { onDelete: 'cascade' })
+    .notNull(),
+  name: text('name').notNull(),
+  price: integer('price').notNull().default(0),
+  capacity: integer('capacity').notNull().default(0),
+  soldCount: integer('sold_count').notNull().default(0),
+  description: text('description'),
+});
+
+export const eventBookings = pgTable(
+  'event_bookings',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    userId: uuid('user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    eventId: uuid('event_id')
+      .references(() => events.id, { onDelete: 'cascade' })
+      .notNull(),
+    ticketTierId: uuid('ticket_tier_id')
+      .references(() => eventTicketTiers.id, { onDelete: 'restrict' })
+      .notNull(),
+    quantity: integer('quantity').notNull().default(1),
+    totalAmount: integer('total_amount').notNull().default(0),
+    status: eventBookingStatusEnum('status').default('pending').notNull(),
+    paymentId: text('payment_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('event_bookings_user_idx').on(table.userId),
+    index('event_bookings_event_idx').on(table.eventId),
+  ]
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CONVERSATIONS
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const conversations = pgTable(
+  'conversations',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    customerUserId: uuid('customer_user_id')
+      .references(() => users.id, { onDelete: 'cascade' })
+      .notNull(),
+    vendorProfileId: uuid('vendor_profile_id')
+      .references(() => vendorProfiles.id, { onDelete: 'cascade' })
+      .notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('conversations_user_vendor_idx').on(table.customerUserId, table.vendorProfileId),
+    index('conversations_customer_idx').on(table.customerUserId),
+    index('conversations_vendor_idx').on(table.vendorProfileId),
+  ],
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
 // MESSAGES
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -291,8 +447,8 @@ export const messages = pgTable(
   'messages',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    bookingId: uuid('booking_id')
-      .references(() => bookings.id, { onDelete: 'cascade' })
+    conversationId: uuid('conversation_id')
+      .references(() => conversations.id, { onDelete: 'cascade' })
       .notNull(),
     senderId: uuid('sender_id')
       .references(() => users.id, { onDelete: 'cascade' })
@@ -303,7 +459,7 @@ export const messages = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index('messages_booking_idx').on(table.bookingId, table.createdAt),
+    index('messages_conversation_idx').on(table.conversationId, table.createdAt),
   ],
 );
 
@@ -371,6 +527,7 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   favorites: many(favorites),
   reviews: many(reviews),
   sentMessages: many(messages),
+  conversations: many(conversations),
 }));
 
 export const vendorProfilesRelations = relations(vendorProfiles, ({ one, many }) => ({
@@ -383,6 +540,8 @@ export const vendorProfilesRelations = relations(vendorProfiles, ({ one, many })
   bookingVendors: many(bookingVendors),
   reviews: many(reviews),
   favoritedBy: many(favorites),
+  conversations: many(conversations),
+  events: many(events),
 }));
 
 export const vendorServicesRelations = relations(vendorServices, ({ one }) => ({
@@ -408,7 +567,6 @@ export const bookingsRelations = relations(bookings, ({ one, many }) => ({
   package: one(packages, { fields: [bookings.packageId], references: [packages.id] }),
   vendors: many(bookingVendors),
   payments: many(payments),
-  messages: many(messages),
   reviews: many(reviews),
 }));
 
@@ -430,10 +588,22 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
   }),
 }));
 
+export const conversationsRelations = relations(conversations, ({ one, many }) => ({
+  customer: one(users, {
+    fields: [conversations.customerUserId],
+    references: [users.id],
+  }),
+  vendorProfile: one(vendorProfiles, {
+    fields: [conversations.vendorProfileId],
+    references: [vendorProfiles.id],
+  }),
+  messages: many(messages),
+}));
+
 export const messagesRelations = relations(messages, ({ one }) => ({
-  booking: one(bookings, {
-    fields: [messages.bookingId],
-    references: [bookings.id],
+  conversation: one(conversations, {
+    fields: [messages.conversationId],
+    references: [conversations.id],
   }),
   sender: one(users, {
     fields: [messages.senderId],
@@ -464,6 +634,38 @@ export const favoritesRelations = relations(favorites, ({ one }) => ({
   }),
 }));
 
+export const eventsRelations = relations(events, ({ one, many }) => ({
+  vendor: one(vendorProfiles, {
+    fields: [events.vendorId],
+    references: [vendorProfiles.id],
+  }),
+  ticketTiers: many(eventTicketTiers),
+  bookings: many(eventBookings),
+}));
+
+export const eventTicketTiersRelations = relations(eventTicketTiers, ({ one, many }) => ({
+  event: one(events, {
+    fields: [eventTicketTiers.eventId],
+    references: [events.id],
+  }),
+  bookings: many(eventBookings),
+}));
+
+export const eventBookingsRelations = relations(eventBookings, ({ one }) => ({
+  user: one(users, {
+    fields: [eventBookings.userId],
+    references: [users.id],
+  }),
+  event: one(events, {
+    fields: [eventBookings.eventId],
+    references: [events.id],
+  }),
+  ticketTier: one(eventTicketTiers, {
+    fields: [eventBookings.ticketTierId],
+    references: [eventTicketTiers.id],
+  }),
+}));
+
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPE EXPORTS (inferred from schema)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -479,6 +681,14 @@ export type Booking = typeof bookings.$inferSelect;
 export type NewBooking = typeof bookings.$inferInsert;
 export type BookingVendor = typeof bookingVendors.$inferSelect;
 export type Payment = typeof payments.$inferSelect;
+export type Conversation = typeof conversations.$inferSelect;
+export type NewConversation = typeof conversations.$inferInsert;
 export type Message = typeof messages.$inferSelect;
 export type Review = typeof reviews.$inferSelect;
 export type Favorite = typeof favorites.$inferSelect;
+export type Event = typeof events.$inferSelect;
+export type NewEvent = typeof events.$inferInsert;
+export type EventTicketTier = typeof eventTicketTiers.$inferSelect;
+export type NewEventTicketTier = typeof eventTicketTiers.$inferInsert;
+export type EventBooking = typeof eventBookings.$inferSelect;
+export type NewEventBooking = typeof eventBookings.$inferInsert;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useAdminAnalytics } from '@/zelybra-admin/modules/dashboard/dashboard.hooks';
 
 interface AnalyticsData {
   totalBookings: number;
@@ -107,25 +107,8 @@ function StatCard({ label, value, sub, icon, accent, iconBg }: StatCardProps) {
 }
 
 export default function AdminDashboard() {
-  const [data, setData] = useState<AnalyticsData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch('/api/admin/analytics')
-      .then((r) => {
-        if (!r.ok) throw new Error('Failed to fetch analytics');
-        return r.json();
-      })
-      .then((d) => {
-        setData(d);
-        setLoading(false);
-      })
-      .catch((e) => {
-        setError(e.message);
-        setLoading(false);
-      });
-  }, []);
+  const { data, isLoading: loading, isError, error: queryError, refetch } = useAdminAnalytics();
+  const error = isError ? (queryError instanceof Error ? queryError.message : 'Failed to load analytics') : null;
 
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
@@ -145,7 +128,7 @@ export default function AdminDashboard() {
           <p className="text-red-600 font-semibold">Failed to load analytics</p>
           <p className="text-slate-400 text-sm mt-1">{error}</p>
           <button
-            onClick={() => window.location.reload()}
+            onClick={() => refetch()}
             className="mt-4 px-5 py-2 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition shadow-sm"
           >
             Retry
@@ -161,7 +144,7 @@ export default function AdminDashboard() {
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-slate-900">Dashboard</h2>
         <p className="text-slate-500 text-sm mt-1">
-          Platform overview — {new Date().toLocaleDateString('en-IN', { dateStyle: 'long' })}
+          Platform overview and key metrics
         </p>
       </div>
 

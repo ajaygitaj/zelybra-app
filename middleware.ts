@@ -1,48 +1,69 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { auth } from '@/lib/auth';
 
-export async function middleware(request: NextRequest) {
+// Vendor portal session cookie (zelybra-vendor.session_token)
+const VENDOR_SESSION_TOKEN = 'zelybra-vendor.session_token';
+const SECURE_VENDOR_SESSION_TOKEN = `__Secure-${VENDOR_SESSION_TOKEN}`;
+
+// Admin portal session cookie (zelybra-admin.session_token) — separate from vendor
+const ADMIN_SESSION_TOKEN = 'zelybra-admin.session_token';
+const SECURE_ADMIN_SESSION_TOKEN = `__Secure-${ADMIN_SESSION_TOKEN}`;
+
+function hasVendorSession(request: NextRequest): boolean {
+  return !!(
+    request.cookies.get(VENDOR_SESSION_TOKEN)?.value ??
+    request.cookies.get(SECURE_VENDOR_SESSION_TOKEN)?.value
+  );
+}
+
+function hasAdminSession(request: NextRequest): boolean {
+  return !!(
+    request.cookies.get(ADMIN_SESSION_TOKEN)?.value ??
+    request.cookies.get(SECURE_ADMIN_SESSION_TOKEN)?.value
+  );
+}
+
+export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const hostname = request.headers.get('host') ?? '';
 
-  // Vendor portal — require authenticated user with role='vendor'
+  // ─── Subdomain routing: vendor.zelybra.com → /vendor/* ───────────────────
+  const isVendorSubdomain =
+    hostname.startsWith('vendor.') && !hostname.startsWith('localhost');
+
+  if (isVendorSubdomain) {
+    const rewrittenPath = pathname === '/' ? '/vendor/dashboard' : `/vendor${pathname}`;
+    const url = request.nextUrl.clone();
+    url.pathname = rewrittenPath;
+    return NextResponse.rewrite(url);
+  }
+
+  // ─── Vendor portal ────────────────────────────────────────────────────────
   if (pathname.startsWith('/vendor')) {
-    try {
-      const session = await auth.api.getSession({ headers: request.headers });
+    if (pathname === '/vendor/login' || pathname === '/vendor/signup') {
+      return NextResponse.next();
+    }
 
-      if (!session) {
-        const loginUrl = new URL('/', request.url);
-        loginUrl.searchParams.set('auth', 'login');
-        loginUrl.searchParams.set('redirect', pathname);
-        return NextResponse.redirect(loginUrl);
-      }
+    if (process.env.VENDOR_DEV_PREVIEW === 'true') {
+      return NextResponse.next();
+    }
 
-      const userRole = (session.user as { role?: string }).role;
-      if (userRole !== 'vendor' && userRole !== 'admin') {
-        return NextResponse.redirect(new URL('/', request.url));
-      }
-    } catch {
-      return NextResponse.redirect(new URL('/', request.url));
+    if (!hasVendorSession(request)) {
+      return NextResponse.redirect(new URL('/vendor/login', request.url));
     }
   }
 
-  // Admin portal — require admin role (bypass in dev preview mode)
+  // ─── Admin portal ─────────────────────────────────────────────────────────
   if (pathname.startsWith('/admin')) {
+    if (pathname === '/admin-login') {
+      return NextResponse.next();
+    }
+
     if (process.env.ADMIN_DEV_PREVIEW === 'true') {
       return NextResponse.next();
     }
-    try {
-      const session = await auth.api.getSession({ headers: request.headers });
 
-      if (!session) {
-        return NextResponse.redirect(new URL('/', request.url));
-      }
-
-      const userRole = (session.user as { role?: string }).role;
-      if (userRole !== 'admin') {
-        return NextResponse.redirect(new URL('/', request.url));
-      }
-    } catch {
-      return NextResponse.redirect(new URL('/', request.url));
+    if (!hasAdminSession(request)) {
+      return NextResponse.redirect(new URL('/admin-login', request.url));
     }
   }
 
@@ -50,6 +71,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Only run middleware on vendor and admin routes
-  matcher: ['/vendor/:path*', '/admin/:path*'],
+  matcher: ['/vendor/:path*', '/admin/:path*', '/admin-login'],
 };

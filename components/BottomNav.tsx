@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Page } from '../types';
-import { Home, Search, Sparkles, User, ShoppingBag } from 'lucide-react';
+import { Home, Search, Sparkles, PlayCircle, Grid } from 'lucide-react';
 
 interface BottomNavProps {
   current: Page;
@@ -47,9 +47,9 @@ const BottomNav: React.FC<BottomNavProps> = ({ current, setPage, favoritesCount,
   const navItems = [
     { label: 'Home', icon: Home, page: Page.Home },
     { label: 'Search', icon: Search, page: Page.Vendors },
-    { label: 'Planning', icon: Sparkles, page: Page.Onboarding },
-    { label: 'Bookings', icon: ShoppingBag, page: Page.Bookings },
-    { label: hasUser ? 'Profile' : 'Sign In', icon: User, page: Page.Profile },
+    { label: 'Planning', icon: Sparkles, page: Page.Planning },
+    { label: 'Stories', icon: PlayCircle, page: Page.Inspiration },
+    { label: 'Live Events', icon: Grid, page: Page.LiveEvents },
   ];
 
   return (
@@ -82,12 +82,6 @@ const BottomNav: React.FC<BottomNavProps> = ({ current, setPage, favoritesCount,
 
               {item.page === Page.Onboarding && !isActive && (
                 <span className="absolute top-1 right-2 bg-pink-500 w-2 h-2 rounded-full" />
-              )}
-
-              {item.page === Page.Bookings && bookingsCount > 0 && !isActive && (
-                <span className="absolute top-1 right-2 bg-pink-600 text-white text-[8px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
-                  {bookingsCount}
-                </span>
               )}
             </button>
           );

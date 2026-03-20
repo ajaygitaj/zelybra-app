@@ -1,5 +1,6 @@
 
 import React, { useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { MOCK_VENDORS, TOKEN_CONFIG } from '../constants';
 import {
   Star, MapPin, IndianRupee, ChevronLeft,
@@ -12,8 +13,7 @@ import {
 } from 'lucide-react';
 import { User as UserType, Booking, BookingStatus } from '../types';
 import AvailabilityCalendar from './AvailabilityCalendar';
-import StructuredMessaging from './StructuredMessaging';
-import { useVendor } from '@/hooks/useVendor';
+import { useVendor, VendorReview } from '@/hooks/useVendor';
 import { toVendor } from '@/lib/mappers';
 
 interface VendorDetailProps {
@@ -42,25 +42,61 @@ interface VendorDetailProps {
 const VendorDetail: React.FC<VendorDetailProps> = ({
   vendorId, onBack, isFavorite = false, onToggleFavorite, user, onRequestAuth, onBookingCreated, onProceedToPayment, onVendorSelect
 }) => {
-  const { data: vendorData } = useVendor(vendorId ?? null);
+  const router = useRouter();
+  const { data: vendorData, isLoading: isVendorLoading } = useVendor(vendorId ?? null);
   const vendor = vendorData?.vendor ? toVendor(vendorData.vendor) : MOCK_VENDORS.find(v => v.id === vendorId);
   const [activeTab, setActiveTab] = useState('About');
   const [formData, setFormData] = useState({ date: '', guests: '100 - 250 Guests', message: '' });
   const [isBookingSuccessful, setIsBookingSuccessful] = useState(false);
   const [showCancellationTerms, setShowCancellationTerms] = useState(false);
-  const [showMessaging, setShowMessaging] = useState(false);
 
-  if (!vendor) return null;
+  function handleMessageClick() {
+    if (!user) { onRequestAuth(); return; }
+    const profileId = vendorData?.vendor?.id ?? vendorId;
+    router.push(`/messages?vendorId=${profileId}`);
+  }
 
   const basePrice = useMemo(() => {
-    const match = vendor.price.match(/([\d,]+)/g);
-    if (match?.length) return parseInt(match[0].replace(/,/g, ''), 10);
-    return 150000;
-  }, [vendor.price]);
+    return vendorData?.vendor?.min_price ?? 0;
+  }, [vendorData]);
 
   const tokenAmount = useMemo(() => {
     return Math.ceil(basePrice * (TOKEN_CONFIG.tokenPercentage / 100));
   }, [basePrice]);
+
+  // Review state — must be declared before any early returns (Rules of Hooks)
+  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewSuccess, setReviewSuccess] = useState(false);
+
+  if (isVendorLoading) {
+    return (
+      <div className="min-h-screen bg-stone-50 animate-pulse">
+        <div className="h-72 bg-gray-200 w-full" />
+        <div className="max-w-6xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-4">
+            <div className="h-8 bg-gray-200 rounded w-1/2" />
+            <div className="h-4 bg-gray-200 rounded w-1/3" />
+            <div className="h-4 bg-gray-200 rounded w-full" />
+            <div className="h-4 bg-gray-200 rounded w-5/6" />
+          </div>
+          <div className="h-64 bg-gray-200 rounded-2xl" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!vendor) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 text-stone-500">
+        <p className="text-lg font-medium">Vendor not found</p>
+        <button onClick={onBack} className="text-pink-600 hover:underline text-sm">← Back to listings</button>
+      </div>
+    );
+  }
 
   const formatPrice = (price: number): string => {
     if (price >= 100000) return `₹${(price / 100000).toFixed(1)}L`;
@@ -93,18 +129,45 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
 
   const handleDateSelect = (date: string) => setFormData({ ...formData, date });
 
-  const mockReviews = [
-    { id: 'r1', user: "Priya & Amit", date: "Jan 14, 2024", rating: 5, comment: "Absolutely stunning! The service was impeccable.", type: "Wedding", avatar: "https://i.pravatar.cc/100?img=32" },
-    { id: 'r2', user: "Sanjana M.", date: "Nov 22, 2023", rating: 4, comment: "Beautiful decor and helpful staff. Minor delays in appetizers.", type: "Engagement", avatar: "https://i.pravatar.cc/100?img=44" },
-    { id: 'r3', user: "Vikram R.", date: "Sep 05, 2023", rating: 5, comment: "Top-notch lighting and acoustics. Perfect for photos.", type: "Sangeet", avatar: "https://i.pravatar.cc/100?img=11" }
-  ];
+  const realReviews = vendorData?.vendor?.reviews ?? [];
+
+  const ratingCounts = [5, 4, 3, 2, 1].map(
+    (s) => realReviews.filter((r: { rating: number }) => r.rating === s).length
+  );
+  const reviewTotal = realReviews.length;
+
+  async function submitReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (!vendorData?.vendor?.id || reviewRating === 0) return;
+    setReviewSubmitting(true);
+    setReviewError(null);
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ vendorId: vendorData.vendor.id, rating: reviewRating, comment: reviewComment }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setReviewError(json.error ?? 'Failed to submit review.');
+      } else {
+        setReviewSuccess(true);
+        setShowReviewForm(false);
+      }
+    } catch {
+      setReviewError('Network error. Please try again.');
+    } finally {
+      setReviewSubmitting(false);
+    }
+  }
 
   return (
     <div className="bg-stone-50 min-h-screen pb-24">
       {/* Back Navigation */}
       <div className="max-w-7xl mx-auto px-6 pt-6">
-        <button onClick={onBack} className="flex items-center gap-2 text-stone-400 text-sm font-medium hover:text-pink-600 transition-colors">
-          <ChevronLeft size={16} /> Back to Vendors
+        <button onClick={onBack} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-stone-200 shadow-sm text-stone-600 text-sm font-medium hover:text-pink-600 hover:border-pink-300 transition-all">
+          <ChevronLeft size={16} /> Back
         </button>
       </div>
 
@@ -135,7 +198,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                 onClick={() => setActiveTab('Portfolio')}
                 className="absolute bottom-4 right-4 bg-black/60 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-black/80 transition-colors backdrop-blur-sm"
               >
-                <Camera size={16} /> 89+ Photos
+                <Camera size={16} /> {(vendor.gallery ?? []).length > 0 ? `${(vendor.gallery ?? []).length} Photos` : 'Photos'}
               </button>
             </div>
 
@@ -151,7 +214,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                     </button>
                     <span className="text-stone-300">•</span>
                     <div className="flex items-center gap-1.5 text-stone-600">
-                      <MapPin size={14} className="text-stone-400" /> {vendor.address || "Mumbai, Maharashtra"}
+                      <MapPin size={14} className="text-stone-400" /> {vendor.city || vendor.category}
                     </div>
                   </div>
                 </div>
@@ -168,7 +231,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
               {/* Quick Actions */}
               <div className="flex flex-wrap gap-3 mt-5 pt-5 border-t border-stone-100">
                 <button onClick={() => setActiveTab('Portfolio')} className="flex items-center gap-2 px-4 py-2 rounded-lg border border-stone-200 text-sm font-medium text-stone-600 hover:bg-stone-50 transition-all">
-                  <Image size={16} /> 89+ Photos
+                  <Image size={16} /> {(vendor.gallery ?? []).length > 0 ? `${(vendor.gallery ?? []).length} Photos` : 'Photos'}
                 </button>
                 <button onClick={() => setActiveTab('Reviews')} className="flex items-center gap-2 px-4 py-2 rounded-lg border border-stone-200 text-sm font-medium text-stone-600 hover:bg-stone-50 transition-all">
                   <MessageCircle size={16} /> {vendor.reviewsCount} Reviews
@@ -280,14 +343,16 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                   >
                     {isBookingSuccessful ? (
                       <><Check size={18} /> Booking Confirmed!</>
-                    ) : (
+                    ) : basePrice > 0 ? (
                       <>Book Now · Pay {formatPrice(tokenAmount)} <ArrowRight size={18} /></>
+                    ) : (
+                      <>Request a Quote <ArrowRight size={18} /></>
                     )}
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setShowMessaging(true)}
+                    onClick={handleMessageClick}
                     className="w-full py-3.5 rounded-xl font-semibold text-sm border-2 border-stone-800 text-stone-800 hover:bg-stone-800 hover:text-white transition-all flex items-center justify-center gap-2"
                   >
                     <MessageCircle size={18} /> Send Message
@@ -367,31 +432,29 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                     <p className="text-sm text-stone-500">Browse photos from real events</p>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-stone-400">
-                    <Camera size={14} /> {vendor.completedBookings || 89}+ events
+                    <Camera size={14} /> {(vendor.gallery ?? []).length} photos
                   </div>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                  {[
-                    'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80',
-                    'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=600&q=80',
-                    'https://images.unsplash.com/photo-1469371670807-013ccf25f16a?auto=format&fit=crop&w=600&q=80',
-                    'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=600&q=80',
-                    'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?auto=format&fit=crop&w=600&q=80',
-                    'https://images.unsplash.com/photo-1464349095431-e9a21285b19f?auto=format&fit=crop&w=600&q=80',
-                  ].map((img, i) => (
-                    <div key={i} className="relative aspect-square rounded-xl overflow-hidden group cursor-pointer">
-                      <img src={img} alt={`Portfolio ${i + 1}`} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center">
-                        <ExternalLink size={24} className="text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                {(vendor.gallery ?? []).length > 0 ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {(vendor.gallery ?? []).map((img, i) => (
+                      <div key={i} className="relative aspect-square rounded-xl overflow-hidden group cursor-pointer">
+                        <img src={img} alt={`Gallery ${i + 1}`} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-all flex items-center justify-center">
+                          <ExternalLink size={24} className="text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                        </div>
                       </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="bg-white rounded-xl border border-stone-100 p-10 text-center">
+                    <div className="w-14 h-14 bg-stone-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                      <Camera size={24} className="text-stone-400" />
                     </div>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {['Wedding', 'Engagement', 'Birthday', 'Corporate', 'Anniversary'].map(type => (
-                    <span key={type} className="px-3 py-1.5 bg-stone-100 text-stone-600 text-xs font-medium rounded-full">{type}</span>
-                  ))}
-                </div>
+                    <p className="text-stone-600 font-medium">No photos yet</p>
+                    <p className="text-stone-400 text-sm mt-1">The vendor hasn't added gallery photos yet. Contact them directly for portfolio samples.</p>
+                  </div>
+                )}
                 <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-4 rounded-xl border border-purple-100">
                   <div className="flex items-center justify-between">
                     <div>
@@ -410,42 +473,20 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
               <div className="space-y-6">
                 <div>
                   <h3 className="text-lg font-semibold text-stone-800">Event Videos</h3>
-                  <p className="text-sm text-stone-500">Watch our work in action</p>
+                  <p className="text-sm text-stone-500">Video highlights from past events</p>
                 </div>
-                <div className="relative aspect-video rounded-2xl overflow-hidden bg-stone-900 group cursor-pointer">
-                  <img src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=80" alt="Featured Video" className="w-full h-full object-cover opacity-80 group-hover:opacity-60 transition" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="w-20 h-20 bg-white/90 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform shadow-lg">
-                      <Play size={32} className="text-pink-600 ml-1" fill="currentColor" />
-                    </div>
+                <div className="bg-white rounded-xl border border-stone-100 p-12 text-center">
+                  <div className="w-14 h-14 bg-stone-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <Play size={24} className="text-stone-400" />
                   </div>
-                  <div className="absolute bottom-4 left-4 right-4">
-                    <div className="bg-black/60 backdrop-blur-sm rounded-lg px-4 py-2">
-                      <p className="text-white font-medium">Priya & Amit's Dream Wedding</p>
-                      <p className="text-white/70 text-sm">4:32 • 2.5M views</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  {[
-                    { title: 'Sangeet Night Highlights', duration: '2:15', views: '850K' },
-                    { title: 'Royal Engagement Ceremony', duration: '3:45', views: '1.2M' },
-                    { title: 'Destination Wedding Goa', duration: '5:20', views: '620K' },
-                    { title: 'Corporate Gala Event', duration: '2:50', views: '340K' },
-                  ].map((video, i) => (
-                    <div key={i} className="relative aspect-video rounded-xl overflow-hidden bg-stone-900 group cursor-pointer">
-                      <img src={`https://images.unsplash.com/photo-${1511795409834 + i}-ef04bbd61622?auto=format&fit=crop&w=600&q=80`} alt={video.title} className="w-full h-full object-cover opacity-70 group-hover:opacity-50 transition" />
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-12 h-12 bg-white/90 rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
-                          <Play size={20} className="text-pink-600 ml-0.5" fill="currentColor" />
-                        </div>
-                      </div>
-                      <div className="absolute bottom-2 left-2 right-2">
-                        <p className="text-white text-sm font-medium truncate">{video.title}</p>
-                        <p className="text-white/60 text-xs">{video.duration} • {video.views} views</p>
-                      </div>
-                    </div>
-                  ))}
+                  <p className="text-stone-600 font-medium">No videos uploaded yet</p>
+                  <p className="text-stone-400 text-sm mt-1 max-w-xs mx-auto">The vendor hasn't added any video content yet. Reach out to them directly for video portfolio samples.</p>
+                  <button
+                    onClick={handleMessageClick}
+                    className="mt-4 px-5 py-2.5 bg-pink-600 text-white rounded-xl text-sm font-medium hover:bg-pink-700 transition-all inline-flex items-center gap-2"
+                  >
+                    <MessageCircle size={16} /> Ask for Portfolio
+                  </button>
                 </div>
                 <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-xl border border-green-100">
                   <div className="flex items-center justify-between">
@@ -463,56 +504,85 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
 
             {activeTab === 'Packages' && (
               <div className="space-y-6">
-                {/* Show packages if available */}
-                {vendor.pricingSlabs && vendor.pricingSlabs.length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {vendor.pricingSlabs.map((slab, i) => (
-                      <div key={i} className="bg-white p-5 rounded-xl border border-stone-100 hover:border-pink-200 transition-all">
-                        <div className="flex justify-between items-start mb-4">
-                          <div>
-                            <h4 className="font-semibold text-stone-800">{slab.label}</h4>
-                            <div className="text-xl font-bold text-pink-600 mt-1">{slab.price}</div>
+                {(() => {
+                  const services = (vendorData?.vendor?.vendor_services ?? []).filter(s => s.is_active);
+                  return services.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {services.map((svc) => (
+                        <div key={svc.id} className="bg-white rounded-xl border border-stone-100 hover:border-pink-200 transition-all overflow-hidden">
+                          {svc.image_url && (
+                            <img src={svc.image_url} alt={svc.service_name} className="w-full h-36 object-cover" />
+                          )}
+                          <div className="p-5">
+                            <div className="flex justify-between items-start mb-3">
+                              <div>
+                                <h4 className="font-semibold text-stone-800">{svc.service_name}</h4>
+                                {svc.category && (
+                                  <span className="inline-flex items-center gap-1 text-xs text-purple-600 bg-purple-50 px-2 py-0.5 rounded-full mt-1">{svc.category}</span>
+                                )}
+                              </div>
+                              <div className="text-right flex-shrink-0">
+                                <div className="text-lg font-bold text-pink-600">₹{svc.base_price.toLocaleString('en-IN')}</div>
+                                {svc.price_per_guest && svc.price_per_guest > 0 && (
+                                  <p className="text-xs text-stone-400">+₹{svc.price_per_guest}/guest</p>
+                                )}
+                              </div>
+                            </div>
+                            {svc.inclusions.length > 0 && (
+                              <ul className="space-y-1 mb-2">
+                                {svc.inclusions.map((inc, j) => (
+                                  <li key={j} className="flex items-center gap-2 text-xs text-stone-500">
+                                    <Check size={12} className="text-emerald-500 flex-shrink-0" /> {inc}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            {svc.exclusions.length > 0 && (
+                              <ul className="space-y-1 mb-3">
+                                {svc.exclusions.map((exc, j) => (
+                                  <li key={j} className="flex items-center gap-2 text-xs text-stone-400">
+                                    <AlertCircle size={12} className="text-red-400 flex-shrink-0" /> {exc}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            <button
+                              onClick={() => document.getElementById('booking-sidebar')?.scrollIntoView({ behavior: 'smooth' })}
+                              className="w-full mt-3 bg-stone-950 text-white py-2.5 rounded-xl font-medium text-sm hover:bg-pink-600 transition-all"
+                            >
+                              Book This Package
+                            </button>
                           </div>
-                          <div className="p-2 bg-stone-50 rounded-lg text-stone-400"><Sparkles size={16} /></div>
                         </div>
-                        <ul className="space-y-2 mb-4">
-                          {slab.includes.map((inc, j) => (
-                            <li key={j} className="flex items-center gap-2 text-xs text-stone-500">
-                              <Check size={12} className="text-emerald-500" /> {inc}
-                            </li>
-                          ))}
-                        </ul>
-                        <button className="w-full bg-stone-950 text-white py-2.5 rounded-xl font-medium text-sm hover:bg-pink-600 transition-all">Select</button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="bg-white p-8 rounded-xl border border-stone-100 text-center">
+                      <div className="w-16 h-16 bg-pink-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <Sparkles size={28} className="text-pink-600" />
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  /* Fallback when no packages defined */
-                  <div className="bg-white p-8 rounded-xl border border-stone-100 text-center">
-                    <div className="w-16 h-16 bg-pink-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <Sparkles size={28} className="text-pink-600" />
+                      <h3 className="text-lg font-semibold text-stone-800 mb-2">Custom Packages Available</h3>
+                      <p className="text-stone-500 text-sm mb-4">
+                        This vendor offers customized packages based on your specific requirements.
+                        Contact them to discuss your event needs and get a personalized quote.
+                      </p>
+                      <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                        <button
+                          onClick={handleMessageClick}
+                          className="px-6 py-3 bg-pink-600 text-white rounded-xl font-medium text-sm hover:bg-pink-700 transition-all flex items-center justify-center gap-2"
+                        >
+                          <MessageCircle size={16} /> Request Quote
+                        </button>
+                        <button
+                          onClick={() => document.getElementById('booking-sidebar')?.scrollIntoView({ behavior: 'smooth' })}
+                          className="px-6 py-3 border-2 border-stone-800 text-stone-800 rounded-xl font-medium text-sm hover:bg-stone-800 hover:text-white transition-all"
+                        >
+                          Book Consultation
+                        </button>
+                      </div>
                     </div>
-                    <h3 className="text-lg font-semibold text-stone-800 mb-2">Custom Packages Available</h3>
-                    <p className="text-stone-500 text-sm mb-4">
-                      This vendor offers customized packages based on your specific requirements.
-                      Contact them to discuss your event needs and get a personalized quote.
-                    </p>
-                    <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                      <button
-                        onClick={() => setShowMessaging(true)}
-                        className="px-6 py-3 bg-pink-600 text-white rounded-xl font-medium text-sm hover:bg-pink-700 transition-all flex items-center justify-center gap-2"
-                      >
-                        <MessageCircle size={16} /> Request Quote
-                      </button>
-                      <button
-                        onClick={() => document.getElementById('booking-sidebar')?.scrollIntoView({ behavior: 'smooth' })}
-                        className="px-6 py-3 border-2 border-stone-800 text-stone-800 rounded-xl font-medium text-sm hover:bg-stone-800 hover:text-white transition-all"
-                      >
-                        Book Consultation
-                      </button>
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
                 <div className="bg-gradient-to-r from-blue-50 to-cyan-50 p-4 rounded-xl border border-blue-100">
                   <div className="flex items-center justify-between">
                     <div>
@@ -534,7 +604,11 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
                     <h3 className="text-lg font-semibold text-stone-800">Check Availability</h3>
                     <p className="text-sm text-stone-500">Select a date to see if we're available</p>
                   </div>
-                  <AvailabilityCalendar onDateSelect={handleDateSelect} selectedDate={formData.date} />
+                  <AvailabilityCalendar
+                    vendorSlug={vendor.slug}
+                    onDateSelect={handleDateSelect}
+                    selectedDate={formData.date}
+                  />
                 </div>
                 <div className="bg-gradient-to-r from-amber-50 to-orange-50 p-4 rounded-xl border border-amber-100">
                   <div className="flex items-center justify-between">
@@ -554,47 +628,118 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
               <div className="space-y-6">
                 <div className="flex items-center gap-6 p-4 bg-white rounded-xl border border-stone-100">
                   <div className="text-center">
-                    <div className="text-4xl font-bold text-stone-800">{vendor.rating}</div>
+                    <div className="text-4xl font-bold text-stone-800">{vendor.rating || '—'}</div>
                     <div className="flex justify-center gap-0.5 text-amber-400 my-1">
-                      {[...Array(5)].map((_, i) => <Star key={i} size={14} fill={i < Math.floor(vendor.rating) ? "currentColor" : "none"} />)}
+                      {[...Array(5)].map((_, i) => <Star key={i} size={14} fill={i < Math.floor(vendor.rating ?? 0) ? "currentColor" : "none"} />)}
                     </div>
-                    <div className="text-xs text-stone-400">{vendor.reviewsCount} reviews</div>
+                    <div className="text-xs text-stone-400">{reviewTotal} reviews</div>
                   </div>
                   <div className="flex-grow space-y-2">
-                    {[5, 4, 3, 2, 1].map(stars => (
+                    {[5, 4, 3, 2, 1].map((stars, idx) => (
                       <div key={stars} className="flex items-center gap-3">
                         <span className="text-xs text-stone-400 w-3">{stars}</span>
                         <div className="flex-grow h-1.5 bg-stone-100 rounded-full overflow-hidden">
-                          <div className="h-full bg-pink-600 rounded-full" style={{ width: `${stars === 5 ? 85 : stars === 4 ? 10 : 5}%` }} />
+                          <div className="h-full bg-pink-600 rounded-full" style={{ width: reviewTotal > 0 ? `${(ratingCounts[idx] / reviewTotal) * 100}%` : '0%' }} />
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="space-y-6">
-                  {mockReviews.map(review => (
-                    <div key={review.id} className="pb-6 border-b border-stone-100 last:border-0">
-                      <div className="flex justify-between items-start mb-3">
-                        <div className="flex items-center gap-3">
-                          <img src={review.avatar} className="w-10 h-10 rounded-lg object-cover" alt={review.user} />
-                          <div>
-                            <div className="font-medium text-stone-800">{review.user}</div>
-                            <div className="text-xs text-stone-400">{review.date} · {review.type}</div>
-                          </div>
+                {/* Write a Review */}
+                {user && !reviewSuccess && (
+                  <div className="bg-white rounded-xl border border-stone-100 p-4">
+                    {!showReviewForm ? (
+                      <button
+                        onClick={() => setShowReviewForm(true)}
+                        className="flex items-center gap-2 text-sm font-medium text-pink-600 hover:text-pink-700"
+                      >
+                        <Star size={14} /> Write a Review
+                      </button>
+                    ) : (
+                      <form onSubmit={submitReview} className="space-y-3">
+                        <p className="text-sm font-medium text-stone-700">Your Rating</p>
+                        <div className="flex gap-1">
+                          {[1, 2, 3, 4, 5].map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => setReviewRating(s)}
+                              className="p-0.5"
+                            >
+                              <Star size={24} className={s <= reviewRating ? 'text-amber-400 fill-amber-400' : 'text-stone-200'} />
+                            </button>
+                          ))}
                         </div>
-                        <div className="flex gap-0.5 text-amber-400">
-                          {[...Array(5)].map((_, i) => <Star key={i} size={12} fill={i < review.rating ? "currentColor" : "none"} />)}
+                        <textarea
+                          value={reviewComment}
+                          onChange={(e) => setReviewComment(e.target.value)}
+                          placeholder="Share your experience with this vendor..."
+                          rows={3}
+                          className="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm outline-none focus:border-pink-400 focus:ring-2 focus:ring-pink-100 resize-none"
+                          required
+                        />
+                        {reviewError && <p className="text-xs text-red-500">{reviewError}</p>}
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            disabled={reviewSubmitting || reviewRating === 0}
+                            className="px-4 py-2 bg-pink-600 text-white rounded-lg text-sm font-medium hover:bg-pink-700 disabled:opacity-50 transition-colors"
+                          >
+                            {reviewSubmitting ? 'Submitting…' : 'Submit Review'}
+                          </button>
+                          <button type="button" onClick={() => setShowReviewForm(false)} className="px-4 py-2 text-sm text-stone-500 hover:text-stone-700">
+                            Cancel
+                          </button>
                         </div>
-                      </div>
-                      <p className="text-stone-600 text-sm">{review.comment}</p>
-                      <div className="mt-3 flex gap-4">
-                        <button className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-pink-600"><ThumbsUp size={12} /> Helpful</button>
-                        <button className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-pink-600"><MessageSquare size={12} /> Reply</button>
-                      </div>
+                      </form>
+                    )}
+                  </div>
+                )}
+                {reviewSuccess && (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm text-emerald-700 flex items-center gap-2">
+                    <Check size={16} /> Review submitted successfully!
+                  </div>
+                )}
+
+                {realReviews.length === 0 ? (
+                  <div className="bg-white rounded-xl border border-stone-100 p-10 text-center">
+                    <div className="w-12 h-12 bg-stone-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                      <Star size={20} className="text-stone-400" />
                     </div>
-                  ))}
-                </div>
+                    <p className="text-stone-600 font-medium">No reviews yet</p>
+                    <p className="text-stone-400 text-sm mt-1">Be the first to share your experience with this vendor.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {realReviews.map((review: VendorReview) => {
+                      const name = review.users?.full_name ?? 'Anonymous';
+                      const initial = name.charAt(0).toUpperCase();
+                      const dateStr = review.created_at ? new Date(review.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+                      return (
+                        <div key={review.id} className="pb-6 border-b border-stone-100 last:border-0">
+                          <div className="flex justify-between items-start mb-3">
+                            <div className="flex items-center gap-3">
+                              {review.users?.avatar_url ? (
+                                <img src={review.users.avatar_url} className="w-10 h-10 rounded-lg object-cover" alt={name} />
+                              ) : (
+                                <div className="w-10 h-10 rounded-lg bg-pink-100 flex items-center justify-center text-pink-600 font-bold text-sm">{initial}</div>
+                              )}
+                              <div>
+                                <div className="font-medium text-stone-800">{name}</div>
+                                <div className="text-xs text-stone-400">{dateStr}</div>
+                              </div>
+                            </div>
+                            <div className="flex gap-0.5 text-amber-400">
+                              {[...Array(5)].map((_, i) => <Star key={i} size={12} fill={i < review.rating ? "currentColor" : "none"} />)}
+                            </div>
+                          </div>
+                          <p className="text-stone-600 text-sm">{review.comment}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 <div className="bg-gradient-to-r from-pink-600 to-purple-600 p-6 rounded-2xl text-white">
                   <div className="flex items-center justify-between">
@@ -625,7 +770,7 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
           </div>
           <div className="flex gap-2">
             <button
-              onClick={() => setShowMessaging(true)}
+              onClick={handleMessageClick}
               className="px-4 py-3.5 rounded-xl border border-stone-200 flex items-center justify-center gap-2 text-stone-600 font-semibold hover:bg-stone-50 transition-all"
             >
               <MessageCircle size={18} />
@@ -640,9 +785,6 @@ const VendorDetail: React.FC<VendorDetailProps> = ({
         </div>
       </div>
 
-      {showMessaging && (
-        <StructuredMessaging vendor={vendor} user={user} onClose={() => setShowMessaging(false)} onRequestAuth={onRequestAuth} />
-      )}
     </div>
   );
 };

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useState } from 'react';
+import { useAdminFeatured, useUpdateFeaturedOrder } from '@/zelybra-admin/modules/featured/featured.hooks';
 
 interface FeaturedVendor {
   id: string;
@@ -42,38 +43,25 @@ function getVendorColor(name: string) {
 }
 
 export default function FeaturedPage() {
+  const { data: fetchedVendors = [], isLoading: loading, isError } = useAdminFeatured() as { data: FeaturedVendor[]; isLoading: boolean; isError: boolean };
+  const error = isError ? 'Failed to fetch featured vendors' : null;
+  const updateOrder = useUpdateFeaturedOrder();
+  const saving = updateOrder.isPending;
+
   const [vendors, setVendors] = useState<FeaturedVendor[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [dirty, setDirty] = useState(false);
-
   const [edits, setEdits] = useState<Record<string, { featuredRank: number; isFeatured: boolean }>>({});
+  const [dirty, setDirty] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const fetchFeatured = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/admin/featured');
-      if (!res.ok) throw new Error('Failed to fetch featured vendors');
-      const data = await res.json();
-      setVendors(data.vendors);
-      const initialEdits: Record<string, { featuredRank: number; isFeatured: boolean }> = {};
-      for (const v of data.vendors) {
-        initialEdits[v.id] = { featuredRank: v.featuredRank ?? 0, isFeatured: v.isFeatured };
-      }
-      setEdits(initialEdits);
-      setDirty(false);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Unknown error');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchFeatured();
-  }, [fetchFeatured]);
+  // Sync local state when remote data loads (only when not dirty)
+  const [initialised, setInitialised] = useState(false);
+  if (fetchedVendors.length > 0 && !initialised) {
+    setVendors(fetchedVendors);
+    const init: Record<string, { featuredRank: number; isFeatured: boolean }> = {};
+    for (const v of fetchedVendors) init[v.id] = { featuredRank: v.featuredRank ?? 0, isFeatured: v.isFeatured };
+    setEdits(init);
+    setInitialised(true);
+  }
 
   const moveUp = (index: number) => {
     if (index === 0) return;
@@ -121,28 +109,17 @@ export default function FeaturedPage() {
     setDirty(true);
   };
 
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      const updates = vendors.map((v) => ({
-        id: v.id,
-        featuredRank: edits[v.id]?.featuredRank ?? v.featuredRank ?? 0,
-        isFeatured: edits[v.id]?.isFeatured ?? v.isFeatured,
-      }));
-
-      const res = await fetch('/api/admin/featured', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ updates }),
-      });
-      if (!res.ok) throw new Error('Failed to save featured order');
-      setDirty(false);
-      await fetchFeatured();
-    } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Error saving');
-    } finally {
-      setSaving(false);
-    }
+  const handleSave = () => {
+    setSaveError(null);
+    const updates = vendors.map((v) => ({
+      id: v.id,
+      featuredRank: edits[v.id]?.featuredRank ?? v.featuredRank ?? 0,
+      isFeatured: edits[v.id]?.isFeatured ?? v.isFeatured,
+    }));
+    updateOrder.mutate(updates, {
+      onSuccess: () => { setDirty(false); setInitialised(false); },
+      onError: () => setSaveError('Failed to save order. Please try again.'),
+    });
   };
 
   return (
@@ -183,9 +160,24 @@ export default function FeaturedPage() {
           <p className="text-red-600 font-semibold">{error}</p>
         </div>
       ) : loading ? (
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-12 text-center">
-          <div className="inline-block w-7 h-7 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-3" />
-          <p className="text-slate-400 text-sm">Loading vendors...</p>
+        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-4 px-6 py-4 border-b border-slate-50 last:border-0 animate-pulse">
+              <div className="w-5 h-5 bg-slate-100 rounded flex-shrink-0" />
+              <div className="w-9 h-9 rounded-xl bg-slate-100 flex-shrink-0" />
+              <div className="w-12 h-12 rounded-xl bg-slate-100 flex-shrink-0" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-36 bg-slate-100 rounded" />
+                <div className="h-3 w-48 bg-slate-100 rounded" />
+              </div>
+              <div className="h-6 w-24 bg-slate-100 rounded-full flex-shrink-0" />
+              <div className="h-8 w-16 bg-slate-100 rounded-lg flex-shrink-0" />
+              <div className="flex gap-1 flex-shrink-0">
+                <div className="w-8 h-8 bg-slate-100 rounded-lg" />
+                <div className="w-8 h-8 bg-slate-100 rounded-lg" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : vendors.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-16 text-center">
@@ -313,6 +305,11 @@ export default function FeaturedPage() {
             })}
           </div>
         </div>
+      )}
+
+      {/* Save error */}
+      {saveError && (
+        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">{saveError}</div>
       )}
 
       {/* Bottom save bar */}

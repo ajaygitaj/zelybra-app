@@ -9,8 +9,19 @@ export const auth = betterAuth({
     provider: 'pg',
     schema: {
       user: schema.users,
+      session: schema.sessions,
+      account: schema.accounts,
+      verification: schema.verifications,
     },
   }),
+
+  // Use crypto.randomUUID() so IDs match our uuid column type
+  // Note: must be at advanced.database.generateId (not advanced.generateId)
+  advanced: {
+    database: {
+      generateId: () => crypto.randomUUID(),
+    },
+  },
 
   // Base URL for auth callbacks
   baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
@@ -100,6 +111,12 @@ export const auth = betterAuth({
 
   // Expose extra user fields
   user: {
+    // Map Better Auth's internal field names to our Drizzle column names
+    fields: {
+      name: 'fullName',
+      emailVerified: 'emailVerified',
+      image: 'avatarUrl',
+    },
     additionalFields: {
       phone: {
         type: 'string',
@@ -115,11 +132,6 @@ export const auth = betterAuth({
         type: 'string',
         defaultValue: 'user',
         fieldName: 'role',
-      },
-      avatarUrl: {
-        type: 'string',
-        required: false,
-        fieldName: 'avatarUrl',
       },
     },
   },

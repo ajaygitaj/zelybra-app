@@ -4,7 +4,8 @@ import {
     LayoutDashboard, Users, Package, CreditCard, AlertTriangle,
     TrendingUp, TrendingDown, Calendar, Clock, CheckCircle2, XCircle,
     ShieldCheck, ShieldAlert, Eye, MoreVertical, Filter, Search,
-    IndianRupee, Star, MessageCircle, ChevronRight, Download, RefreshCw
+    IndianRupee, Star, MessageCircle, ChevronRight, Download, RefreshCw,
+    Camera, Image as ImageIcon, Plus, Trash2, Edit
 } from 'lucide-react';
 import { UserRole, VendorVerificationStatus, BookingStatus } from '../types';
 
@@ -42,7 +43,7 @@ const MOCK_DISPUTES = [
     { id: 'D002', booking: 'B076', type: 'Service Complaint', customer: 'Arun Joshi', vendor: 'Star Decorators', amount: 8000, status: 'in_review', priority: 'medium' },
 ];
 
-type TabType = 'overview' | 'bookings' | 'vendors' | 'tokens' | 'disputes';
+type TabType = 'overview' | 'bookings' | 'vendors' | 'tokens' | 'disputes' | 'inspiration';
 
 const AdminDashboard: React.FC<AdminDashboardProps> = ({ userRole }) => {
     const [activeTab, setActiveTab] = useState<TabType>('overview');
@@ -66,6 +67,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ userRole }) => {
         { id: 'vendors', label: 'Vendors', icon: <Users size={18} /> },
         { id: 'tokens', label: 'Tokens', icon: <CreditCard size={18} /> },
         { id: 'disputes', label: 'Disputes', icon: <AlertTriangle size={18} /> },
+        { id: 'inspiration', label: 'Inspiration', icon: <Camera size={18} /> },
     ];
 
     const getStatusBadge = (status: BookingStatus) => {
@@ -316,6 +318,45 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ userRole }) => {
                         <AlertTriangle size={48} className="text-slate-300 mx-auto mb-4" />
                         <h3 className="text-xl font-bold text-slate-900 mb-2">Dispute Resolution</h3>
                         <p className="text-slate-500">Full dispute management coming soon...</p>
+                    </div>
+                )}
+
+                {activeTab === 'inspiration' && (
+                    <div className="space-y-6">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                            <div>
+                                <h3 className="text-xl font-bold text-slate-900">Inspiration Campaigns</h3>
+                                <p className="text-slate-500 text-sm">Manage the dynamic hero section and featured spotlights.</p>
+                            </div>
+                            <button className="flex items-center gap-2 bg-violet-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-violet-700 transition-colors shadow-sm">
+                                <Plus size={16} /> New Campaign
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            {[
+                                { title: 'Trending This Season', subtitle: 'Winter Wedding Essentials', filter: 'Wedding', status: 'Active' },
+                                { title: 'Exclusive Curations', subtitle: 'Pastel Baby Showers', filter: 'Baby Shower', status: 'Draft' }
+                            ].map((campaign, idx) => (
+                                <div key={idx} className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden flex flex-col transition-all hover:shadow-md hover:-translate-y-1">
+                                    <div className="h-40 bg-slate-100 flex items-center justify-center relative">
+                                        <ImageIcon size={32} className="text-slate-300" />
+                                        <div className={`absolute top-4 right-4 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-widest ${campaign.status === 'Active' ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600'}`}>
+                                            {campaign.status}
+                                        </div>
+                                    </div>
+                                    <div className="p-6 flex-grow">
+                                        <div className="text-xs font-bold tracking-widest uppercase text-violet-600 mb-2">{campaign.title}</div>
+                                        <h4 className="font-bold text-slate-900 text-lg mb-2">{campaign.subtitle}</h4>
+                                        <p className="text-sm text-slate-500 mb-4 flex items-center gap-2">Filter applied: <span className="px-2 py-0.5 bg-slate-100 rounded text-slate-700 font-semibold">{campaign.filter}</span></p>
+                                    </div>
+                                    <div className="px-5 py-3 border-t border-slate-100 flex justify-end gap-2 bg-slate-50/50">
+                                        <button className="p-2 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"><Edit size={16} /></button>
+                                        <button className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"><Trash2 size={16} /></button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 )}
             </div>

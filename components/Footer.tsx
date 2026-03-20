@@ -10,13 +10,13 @@ const Footer: React.FC = () => {
         <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-12 mb-6 md:mb-12">
           {/* Brand - Full width on mobile */}
           <div className="col-span-2 lg:col-span-1 space-y-3 md:space-y-5">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <img
-                src="/assets/logo.jpg"
+                src="/assets/logo.png"
                 alt="Zelybra"
-                className="h-8 w-8 md:h-10 md:w-10 rounded-xl object-cover"
+                className="h-10 w-auto md:h-12 w-auto object-contain"
               />
-              <span className="text-xl md:text-2xl font-display font-bold">Zelybra</span>
+              <span className="text-xl md:text-2xl font-display font-bold text-white">Zelybra</span>
             </div>
             <p className="text-white/50 text-xs md:text-sm leading-relaxed hidden md:block">
               India's trusted celebration planning platform. From birthdays to weddings, we connect you with verified vendors.
@@ -49,9 +49,9 @@ const Footer: React.FC = () => {
           <div>
             <h4 className="font-semibold text-white text-xs md:text-sm mb-3 md:mb-5">For Vendors</h4>
             <ul className="space-y-2 md:space-y-3 text-xs md:text-sm text-white/50">
-              <li><a href="#" className="hover:text-white transition-colors">Join as Vendor</a></li>
-              <li><a href="#" className="hover:text-white transition-colors">Dashboard</a></li>
-              <li className="hidden md:block"><a href="#" className="hover:text-white transition-colors">Success Stories</a></li>
+              <li><a href="/vendor/signup" className="hover:text-white transition-colors">Join as Vendor</a></li>
+              <li><a href="/vendor/dashboard" className="hover:text-white transition-colors">Dashboard</a></li>
+              <li className="hidden md:block"><a href="/vendor/login" className="hover:text-white transition-colors">Vendor Login</a></li>
               <li className="hidden md:block"><a href="#" className="hover:text-white transition-colors">Partner Support</a></li>
             </ul>
           </div>

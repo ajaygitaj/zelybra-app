@@ -49,6 +49,8 @@ steps:
       - '--max-instances'
       - '20'
       - '--allow-unauthenticated'
+      - '--service-account'
+      - 'zelybra-api@zelybra-490813.iam.gserviceaccount.com'
       - '--set-env-vars'
       - 'NODE_ENV=production'
       - '--set-secrets'

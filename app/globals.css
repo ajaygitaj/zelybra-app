@@ -17,10 +17,9 @@
     margin: 0;
   }
 
-  html,
-  body {
+  html {
     max-width: 100vw;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {
@@ -35,6 +34,22 @@
     color: inherit;
     text-decoration: none;
   }
+}
+
+@keyframes dropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dropdown-anim {
+  animation: dropdownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
 }
 
 @layer utilities {

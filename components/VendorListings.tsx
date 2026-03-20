@@ -1,7 +1,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { MOCK_VENDORS, TOP_CITIES, SERVICE_CATEGORIES } from '../constants';
-import { Star, MapPin, X, Heart, ShieldCheck, ArrowRight, Check, Clock, CheckCircle2, Sparkles, Scale, Square, CheckSquare } from 'lucide-react';
+import { Star, MapPin, X, Heart, ShieldCheck, ArrowRight, Check, Clock, CheckCircle2, Sparkles, Scale, Square, CheckSquare, SlidersHorizontal, ChevronLeft } from 'lucide-react';
 import { SearchFilters, VendorVerificationStatus, CELEBRATION_LABELS } from '../types';
 import { usePlanningContext } from '../contexts/PlanningContext';
 import ExpertChatModal from './ExpertChatModal';
@@ -10,12 +10,14 @@ import { toVendor } from '@/lib/mappers';
 
 interface VendorListingsProps {
   initialFilters?: SearchFilters;
-  onVendorSelect?: (id: string) => void;
+  onVendorSelect?: (id: string, filters?: { city: string; category: string }) => void;
   favorites?: string[];
   onToggleFavorite?: (id: string) => void;
   compareIds?: string[];
   onToggleCompare?: (id: string) => void;
   onOpenCompare?: () => void;
+  onBack?: () => void;
+  defaultCity?: string;
 }
 
 const VendorListings: React.FC<VendorListingsProps> = ({
@@ -25,13 +27,15 @@ const VendorListings: React.FC<VendorListingsProps> = ({
   onToggleFavorite,
   compareIds = [],
   onToggleCompare,
-  onOpenCompare
+  onOpenCompare,
+  onBack,
+  defaultCity = '',
 }) => {
   // Get planning context for intelligent defaults
   const { planningIntent, getFormattedSummary } = usePlanningContext();
 
-  // Use planning context as fallback when no initial filters provided
-  const effectiveCity = initialFilters?.city || (planningIntent.isActive ? planningIntent.city : '') || '';
+  // Use planning context as fallback when no initial filters provided; global city as last fallback
+  const effectiveCity = initialFilters?.city || (planningIntent.isActive ? planningIntent.city : '') || defaultCity || '';
   const effectiveCategory = initialFilters?.category || '';
 
   const [filterCity, setFilterCity] = useState(effectiveCity);
@@ -68,8 +72,20 @@ const VendorListings: React.FC<VendorListingsProps> = ({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="flex flex-col lg:flex-row gap-8 lg:gap-12">
 
-          {/* Sidebar Filters */}
-          <aside className={`fixed inset-0 z-50 bg-white p-6 lg:relative lg:inset-auto lg:z-0 lg:bg-transparent lg:p-0 lg:block lg:w-72 flex-shrink-0 ${showMobileFilters ? 'block' : 'hidden'}`}>
+          {/* Mobile backdrop overlay */}
+          {showMobileFilters && (
+            <div
+              className="fixed inset-0 bg-black/40 z-40 lg:hidden"
+              onClick={() => setShowMobileFilters(false)}
+            />
+          )}
+
+          {/* Sidebar Filters — desktop sidebar / mobile bottom sheet */}
+          <aside className={`fixed inset-x-0 bottom-0 z-50 bg-white rounded-t-2xl shadow-2xl p-6 max-h-[85vh] overflow-y-auto lg:relative lg:inset-auto lg:z-auto lg:bg-transparent lg:p-0 lg:block lg:w-72 lg:max-h-none lg:shadow-none lg:rounded-none flex-shrink-0 ${showMobileFilters ? 'block' : 'hidden lg:block'}`}>
+            {/* Drag handle — mobile only */}
+            <div className="flex justify-center mb-4 lg:hidden">
+              <div className="w-10 h-1 bg-stone-200 rounded-full" />
+            </div>
             <div className="flex justify-between items-center lg:hidden mb-6">
               <h2 className="text-xl font-display font-bold text-stone-800">Filters</h2>
               <button onClick={() => setShowMobileFilters(false)} className="p-2 bg-stone-100 rounded-xl">
@@ -127,6 +143,16 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                 </div>
               </div>
 
+              {/* Mobile: Show Results button */}
+              <div className="lg:hidden">
+                <button
+                  onClick={() => setShowMobileFilters(false)}
+                  className="w-full py-3.5 bg-pink-600 hover:bg-pink-700 text-white rounded-xl font-semibold text-sm transition-colors"
+                >
+                  Show {filteredVendors.length} Results
+                </button>
+              </div>
+
               {/* Concierge CTA */}
               <div className="bg-gradient-to-br from-pink-50 via-white to-fuchsia-50 p-6 rounded-2xl border border-pink-200 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-24 h-24 bg-pink-200/40 rounded-full blur-3xl -mr-12 -mt-12" />
@@ -145,6 +171,50 @@ const VendorListings: React.FC<VendorListingsProps> = ({
 
           {/* Main Content */}
           <div className="flex-grow">
+            {/* Mobile: back button + filter trigger bar */}
+            <div className="flex lg:hidden items-center gap-2 mb-5 overflow-x-auto pb-1">
+              {onBack && (
+                <button
+                  onClick={onBack}
+                  className="p-2.5 bg-white border border-stone-200 rounded-xl flex-shrink-0 hover:bg-stone-50 transition-colors"
+                >
+                  <ChevronLeft size={18} className="text-stone-600" />
+                </button>
+              )}
+              <button
+                onClick={() => setShowMobileFilters(true)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm font-semibold text-stone-700 shadow-sm flex-shrink-0 hover:border-pink-300 transition-colors"
+              >
+                <SlidersHorizontal size={15} />
+                Filters
+                {(filterCity || filterCategory) && (
+                  <span className="w-2 h-2 rounded-full bg-pink-500 flex-shrink-0" />
+                )}
+              </button>
+              {filterCity && (
+                <span className="flex items-center gap-1.5 px-3 py-2 bg-pink-50 text-pink-700 rounded-xl text-xs font-medium flex-shrink-0">
+                  📍 {filterCity}
+                  <button onClick={() => setFilterCity('')} className="hover:text-pink-900 ml-0.5"><X size={11} /></button>
+                </span>
+              )}
+              {filterCategory && (
+                <span className="flex items-center gap-1.5 px-3 py-2 bg-pink-50 text-pink-700 rounded-xl text-xs font-medium flex-shrink-0">
+                  {filterCategory}
+                  <button onClick={() => setFilterCategory('')} className="hover:text-pink-900 ml-0.5"><X size={11} /></button>
+                </span>
+              )}
+            </div>
+
+            {/* Desktop back button */}
+            {onBack && (
+              <button
+                onClick={onBack}
+                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-stone-200 shadow-sm text-stone-600 text-sm font-medium hover:text-pink-600 hover:border-pink-300 transition-all mb-5"
+              >
+                <ChevronLeft size={16} /> Back
+              </button>
+            )}
+
             {/* Header */}
             <div className="mb-10">
               {/* Context-aware title */}
@@ -191,7 +261,7 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                   <div
                     key={vendor.id}
                     className="bg-white rounded-2xl overflow-hidden border border-stone-200 hover:border-pink-300 hover:shadow-lg transition-all duration-300 group cursor-pointer"
-                    onClick={() => onVendorSelect?.(vendor.id)}
+                    onClick={() => onVendorSelect?.(vendor.slug || vendor.id, { city: filterCity, category: filterCategory })}
                   >
                     {/* Image */}
                     <div className="relative h-48 overflow-hidden">
@@ -291,7 +361,7 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                         </div>
 
                         <button
-                          onClick={(e) => { e.stopPropagation(); onVendorSelect?.(vendor.id); }}
+                          onClick={(e) => { e.stopPropagation(); onVendorSelect?.(vendor.slug || vendor.id, { city: filterCity, category: filterCategory }); }}
                           className="flex items-center gap-2 bg-pink-600 hover:bg-pink-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all"
                         >
                           Check Availability
@@ -310,6 +380,27 @@ const VendorListings: React.FC<VendorListingsProps> = ({
                   </div>
                 );
               })}
+
+              {/* Empty state */}
+              {filteredVendors.length === 0 && (
+                <div className="col-span-2 py-16 flex flex-col items-center text-center">
+                  <div className="w-16 h-16 bg-stone-100 rounded-2xl flex items-center justify-center mb-4">
+                    <MapPin size={28} className="text-stone-400" />
+                  </div>
+                  <h3 className="text-lg font-semibold text-stone-800 mb-2">
+                    No vendors in {filterCity || 'this area'} yet
+                  </h3>
+                  <p className="text-stone-500 text-sm mb-5 max-w-xs">
+                    We're growing fast! Try a different city or browse all vendors.
+                  </p>
+                  <button
+                    onClick={() => setFilterCity('')}
+                    className="px-4 py-2 text-sm font-medium text-pink-600 border border-pink-200 rounded-xl hover:bg-pink-50 transition-colors"
+                  >
+                    Show all cities
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
